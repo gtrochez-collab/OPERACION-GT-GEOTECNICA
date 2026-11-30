@@ -514,6 +514,9 @@ const PAL_CELDA = {
   extra: { bg: "#FBE3D0", fg: "#A94E16" },
   bloq: { bg: "#EEEDEA", fg: "#B5AFA6" },
 };
+// En el PDF de asistencia el "1" regular va en BLANCO (30-nov-2026, Gerson: el verde
+// se confundía con el pastel de un proyecto); solo se colorea si estuvo en otro lado.
+const PRESENTE_PDF = { bg: "#FFFFFF", fg: "#2C2A28" };
 const TD = { padding: "6px 10px", color: "#334155", whiteSpace: "nowrap" };
 const INP = { width: 75, padding: "4px 6px", border: "1px solid #E2E8F0", borderRadius: 6, fontSize: 12, textAlign: "right", background: "#F8FAFC" };
 
@@ -2645,7 +2648,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
         const st2 = ovr ? "*" : "";
         let pal = null, txt = "·";
         if (v === "TF" || v === "DT" || v === "DT2") { pal = PAL_CELDA.extra; txt = v + st2; }
-        else if (v === "1") { pal = (d.isHoliday || d.isSun) ? PAL_CELDA.descanso : PAL_CELDA.presente; txt = "1" + st2; }
+        else if (v === "1") { pal = (d.isHoliday || d.isSun) ? PAL_CELDA.descanso : PRESENTE_PDF; txt = "1" + st2; }
         else if (v === "0") { pal = PAL_CELDA.nsp; txt = "0"; }
         else if (v === "INC") { pal = PAL_CELDA.inc; txt = "I" + st2; }
         else if (v === "V") { pal = PAL_CELDA.vac; txt = "V" + st2; }
@@ -2709,7 +2712,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
           dias: days.map((d) => ({ day: d.day, dow: d.dow, esp: !!(d.isSun || d.isHoliday), fer: !!d.isHoliday })),
           proyectos,
           leyenda: [
-            { cod: "1", txt: "Presente", ...PAL_CELDA.presente }, { cod: "1", txt: "Domingo/feriado (descanso pagado)", ...PAL_CELDA.descanso },
+            { cod: "1", txt: "Presente", ...PRESENTE_PDF }, { cod: "1", txt: "Domingo/feriado (descanso pagado)", ...PAL_CELDA.descanso },
             { cod: "0", txt: "NSP", ...PAL_CELDA.nsp }, { cod: "I", txt: "Incapacidad", ...PAL_CELDA.inc }, { cod: "V", txt: "Vacaciones", ...PAL_CELDA.vac },
             { cod: "TF", txt: "Feriado trab. (x3)", ...PAL_CELDA.extra }, { cod: "DT", txt: "Domingo trab. (x2)", ...PAL_CELDA.extra },
             { cod: "DT2", txt: "Domingo triple", ...PAL_CELDA.extra }, { cod: "-", txt: "Alta/baja", ...PAL_CELDA.bloq },
