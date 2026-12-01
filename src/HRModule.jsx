@@ -3191,7 +3191,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
       <div className="gt-vidrio" style={{ padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
         <div>
           <div style={{ font: "800 16px/1.2 var(--display)", color: CHARCOAL }}>Horas extras {etiquetaCorta(sheet.periodo, sheet.quincena)} · {cc.name}</div>
-          <div style={{ fontSize: 12, color: "#6E6862", marginTop: 3 }}>Horas por banda y por día. Click derecho en una celda: cargar esas horas a otro proyecto. {hePagoLabel(sheet.quincena).toLowerCase().replace(/(\d)q/g, "$1Q").replace(/^se pagan/, "Se pagan")}.</div>
+          <div style={{ fontSize: 12, color: "#6E6862", marginTop: 3 }}>Horas extra por horario según ley y por día. Click derecho en una celda: cargar esas horas a otro proyecto. {hePagoLabel(sheet.quincena).toLowerCase().replace(/(\d)q/g, "$1Q").replace(/^se pagan/, "Se pagan")}.</div>
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
           {[["4–7 pm", "+25 %"], ["7–10 pm", "+50 %"], ["10–12", "+75 %"], ["Domingo", "×2"], ["Sábado", "banda 1 desde 11 am"]].map(([k, l]) => <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, color: "#6E6862" }}><span style={{ padding: "2px 7px", borderRadius: 6, background: "rgba(44,42,40,.06)", color: CHARCOAL, fontWeight: 800, fontSize: 10.5 }}>{k}</span>{l}</span>)}
@@ -3282,7 +3282,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
                 <tr style={{ background: "rgba(44,42,40,.025)" }}>
                   <th rowSpan={2} style={{ ...TH_H, position: "sticky", left: 0, background: "#FAFAF9", zIndex: 2, minWidth: 160, verticalAlign: "bottom" }}>Colaborador</th>
                   {days.map(d => (
-                    <th key={d.day} colSpan={3} title={d.isHoliday ? "Feriado" : d.isSun ? "Domingo — todas las bandas ×2" : d.isSat ? "Sábado — jornada hasta 11am; la 1ª banda (+25%) va de 11am a 7pm" : ""} style={{ ...TH_H, textAlign: "center", background: d.isSun ? "rgba(232,118,45,.06)" : "transparent", borderLeft: "2px solid rgba(44,42,40,.07)" }}>
+                    <th key={d.day} colSpan={3} title={d.isHoliday ? "Feriado" : d.isSun ? "Domingo — todos los horarios ×2" : d.isSat ? "Sábado — jornada hasta 11am; el horario de +25% va de 11am a 7pm" : ""} style={{ ...TH_H, textAlign: "center", background: d.isSun ? "rgba(232,118,45,.06)" : "transparent", borderLeft: "2px solid rgba(44,42,40,.07)" }}>
                       <div style={{ fontSize: 9, color: d.isSun ? "#A94E16" : "#A39C92" }}>{d.dow}{d.isSun ? " ×2" : d.isSat ? " 11am" : ""}</div>
                       {d.day}
                     </th>

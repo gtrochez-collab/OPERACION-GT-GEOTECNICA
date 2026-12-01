@@ -27,7 +27,7 @@ const hex = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 
 const SEC = {
   col: { t: "Colaborador", head: [241, 240, 237], cell: [255, 255, 255], tinta: [110, 104, 98] },
-  he: { t: "Horas extra por banda", head: [252, 239, 208], cell: [254, 249, 236], tinta: [138, 90, 0] },
+  he: { t: "Horas extra por horario según ley", head: [252, 239, 208], cell: [254, 249, 236], tinta: [138, 90, 0] },
   tot: { t: "Total", head: [220, 232, 248], cell: [250, 251, 253], tinta: [31, 79, 140] },
   neto: { t: "A pagar", head: [251, 217, 191], cell: [253, 238, 225], tinta: [169, 78, 22] },
 };
@@ -120,7 +120,7 @@ export const construirHorasExtrasPDF = async ({ empresa = "geotecnica", nombreEm
   fc(T.fondo); doc.roundedRect(M, ctx.y, wN, hN, 3, 3, "F");
   f(6.3, "bold"); tc(T.texto3); t("CÓMO SE CALCULA", M + 5, ctx.y + 5.5, { charSpace: 0.3 });
   f(7.4); tc(T.carbon);
-  const nota = `Hora base = salario ÷ 30 ÷ 8 (sin bonificación). 4-7 pm ×1.25 · 7-10 pm ×1.50 · 10 pm-12 am ×1.75 · domingo ×2 en todas las bandas. Sábado: la jornada termina a las 11 am y la banda de +25 % corre de 11 am a 7 pm. Quincena vencida: estas horas de la ${quincena} ${periodo} se pagan en la planilla ${pago}.${hayAjuste ? " * Hora extra pactada sobre un salario base especial (arreglo)." : ""}`;
+  const nota = `Hora base = salario ÷ 30 ÷ 8 (sin bonificación). 4-7 pm ×1.25 · 7-10 pm ×1.50 · 10 pm-12 am ×1.75 · domingo ×2 en todos los horarios. Sábado: la jornada termina a las 11 am y el horario de +25 % corre de 11 am a 7 pm. Quincena vencida: estas horas de la ${quincena} ${periodo} se pagan en la planilla ${pago}.${hayAjuste ? " * Hora extra pactada sobre un salario base especial (arreglo)." : ""}`;
   doc.text(doc.splitTextToSize(latin1(nota), wN - 10).slice(0, 4), M + 5, ctx.y + 10.5);
   const xT = M + wN + 4, wT = CW - wN - 4;
   fc(T.carbon); doc.roundedRect(xT, ctx.y, wT, hN, 3, 3, "F");
