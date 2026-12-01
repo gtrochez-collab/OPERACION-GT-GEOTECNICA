@@ -18,7 +18,7 @@
 //   · Forms a NIVEL DE MÓDULO (no se remontan al subir una foto).
 //
 // Keys: inv-items · inv-ubicaciones · inv-mov-AAAA-MM · cp-file-<id>.
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, Fragment } from "react";
 import { store } from "./supabase.js";
 import Logo from "./Logo.jsx";
 import { GT_CSS } from "./gt-ui.js";
@@ -70,6 +70,54 @@ const llevaCondicion = () => true;
 const chipCondicion = (item) => item?.condicion ? <Chip c={item.condicion === "nuevo" ? C_VERDE : item.condicion === "usado_malo" ? C_ROJO : C_GRIS}>{condicionLabel(item.condicion)}</Chip> : null;
 const chipEstado = (item) => { const e = estadosDe(item)[item?.estado]; return <Chip c={TONO[e?.tono] || C_GRIS}>{e?.label || item?.estado || "—"}</Chip>; };
 const C_NIVEL = { llena: C_VERDE, parcial: C_AMARILLO, vacia: C_GRIS };
+// ── Una fila del historial (1-dic-2026, Gerson: "no me gusta la visibilidad del
+// historial de envíos"). La cantidad en grande a la izquierda con el tipo
+// debajo, el artículo y la ruta (de → a → entregado a), chips de lo que viene de
+// la planificación / parcial / registro del día, y el comentario aparte.
+const fmtFechaCorta = (ymd) => { const [a, m, d] = String(ymd || "").slice(0, 10).split("-").map(Number); return d ? new Date(a, m - 1, d).toLocaleDateString("es-HN", { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "") : ""; };
+const TONO_MOV = { salida: C_NARANJA, entrada: C_VERDE, crear: C_VERDE, conteo: C_AZUL, ajuste: C_AMARILLO, comprometer: C_GRIS, liberar: C_GRIS };
+const datosFilaMov = (m, ubicaciones = []) => {
+  const u = (id) => nombreUbicacion(ubicaciones, id);
+  const q = num(m.cantidad);
+  const valor = m.accion === "salida" ? `−${fmtN(q)}` : m.accion === "entrada" ? `+${fmtN(q)}` : m.accion === "crear" ? fmtN(q || 1) : (m.accion === "conteo" || m.accion === "ajuste") ? fmtN(m.despues) : (m.accion === "comprometer" || m.accion === "liberar") ? fmtN(q) : "";
+  const ruta = m.accion === "salida" ? [u(m.de), m.a ? u(m.a) : "", m.entregadoNombre || ""].filter(Boolean)
+    : m.accion === "entrada" ? [m.de ? u(m.de) : "", u(m.a)].filter(Boolean)
+    : m.accion === "conteo" ? [`hay ${fmtN(m.despues)} en ${u(m.en)}${q ? ` (${q > 0 ? "+" : "−"}${fmtN(Math.abs(q))})` : " · sin cambio"}`]
+    : null;
+  const chips = [];
+  if (m.dePlanificacion) chips.push({ c: C_NARANJA, t: `Planificación${m.paraFecha ? ` · para el ${fmtFechaCorta(m.paraFecha)}` : ""}` });
+  else if (m.paraFecha) chips.push({ c: C_GRIS, t: `para el ${fmtFechaCorta(m.paraFecha)}` });
+  if (m.envioParcial) chips.push({ c: C_AMARILLO, t: `Parcial · ${fmtN(q)} de ${fmtN(m.envioParcial.pedido)}${m.envioParcial.motivo && m.envioParcial.motivo !== "Otro" ? ` · ${m.envioParcial.motivo}` : ""}` });
+  if (m.deRegistroDia) chips.push({ c: C_AZUL, t: "Registro del día" });
+  if (m.deCompromiso) chips.push({ c: C_GRIS, t: `${fmtN(m.deCompromiso)} eran del compromiso` });
+  // El motivo automático de la planificación repite los chips: se muestra solo el comentario.
+  const nota = m.envioParcial ? (m.envioParcial.comentario || "") : (m.dePlanificacion && /^Planificaci/i.test(m.motivo || "")) ? "" : (m.motivo || "");
+  return { valor, ruta, chips, nota, tono: TONO_MOV[m.accion] || C_GRIS };
+};
+function FilaMov({ m, ubicaciones, unidad, sinNombre, conFecha, onClick, isMobile }) {
+  const d = datosFilaMov(m, ubicaciones);
+  const hora = new Date(m.at).toLocaleTimeString("es-HN", { hour: "numeric", minute: "2-digit" });
+  return <div role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} onClick={onClick} onKeyDown={onClick ? (e) => { if (e.key === "Enter") onClick(); } : undefined}
+    style={{ display: "flex", gap: isMobile ? 10 : 14, alignItems: "flex-start", padding: "10px 0", borderTop: "1px solid rgba(44,42,40,.07)", cursor: onClick ? "pointer" : "default" }}>
+    <div style={{ width: isMobile ? 64 : 78, flexShrink: 0, borderRadius: 12, background: d.tono.bg, color: d.tono.color, padding: "8px 4px", textAlign: "center" }}>
+      {d.valor ? <div style={{ font: `800 ${d.valor.length > 6 ? 16 : 20}px/1 var(--display)` }}>{d.valor}</div> : null}
+      <div style={{ fontSize: 9.5, fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase", marginTop: d.valor ? 4 : 0 }}>{ACCIONES[m.accion] || m.accion}</div>
+    </div>
+    <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+      {!sinNombre && <div style={{ fontSize: 14.5, fontWeight: 800, color: CHARCOAL }}>{m.nombre}{unidad && d.valor ? <span style={{ fontWeight: 500, color: "var(--text-3)" }}> · {unidad}</span> : null}</div>}
+      {d.ruta ? <div style={{ fontSize: 13, color: "var(--text-2)", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>{d.ruta.map((r, i) => <Fragment key={i}>{i > 0 && <span style={{ color: "var(--text-3)" }}>→</span>}<span style={{ fontWeight: i === 1 ? 700 : 500, color: i === 1 ? CHARCOAL : undefined }}>{r}</span></Fragment>)}</div>
+        : <div style={{ fontSize: 13, color: "var(--text-2)" }}>{textoMovimiento(m, ubicaciones)}</div>}
+      {d.chips.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{d.chips.map((c, i) => <Chip key={i} c={c.c}>{c.t}</Chip>)}</div>}
+      {d.nota && <div style={{ fontSize: 12.5, color: "var(--text-2)", background: "rgba(44,42,40,.04)", borderRadius: 10, padding: "6px 10px", lineHeight: 1.4 }}>{d.nota}</div>}
+      {isMobile && <div style={{ fontSize: 11.5, color: "var(--text-3)" }}><span style={{ fontFamily: "var(--mono)" }}>{conFecha ? fmtDT(m.at) : hora}</span> · {String(m.byName || m.by || "").split(" ").slice(0, 2).join(" ")}</div>}
+    </div>
+    {!isMobile && <div style={{ textAlign: "right", flexShrink: 0, fontSize: 12, color: "var(--text-3)", lineHeight: 1.45 }}>
+      <div style={{ fontFamily: "var(--mono)", color: "var(--text-2)" }}>{conFecha ? fmtDT(m.at) : hora}</div>
+      <div style={{ maxWidth: 170 }}>{String(m.byName || m.by || "").split(" ").slice(0, 3).join(" ")}</div>
+    </div>}
+  </div>;
+}
+
 const chipCaja = (item) => { const n = nivelCaja(item?.caja); return <Chip c={C_NIVEL[n]}>{fmtN(item?.caja?.cantidad)} de {fmtN(item?.caja?.capacidad || item?.caja?.cantidad)}</Chip>; };
 const Buscador = ({ value, onChange, placeholder, onEnter, inputRef, autoFocus }) => <input ref={inputRef} autoFocus={autoFocus} value={value} onChange={e => onChange(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && onEnter) onEnter(value); }} placeholder={placeholder} inputMode="search" style={{ flex: 1, minWidth: 160, padding: "10px 14px", border: "1px solid rgba(44,42,40,.12)", borderRadius: 999, fontSize: 14, background: "rgba(255,255,255,.75)", outline: "none", fontFamily: "inherit", minHeight: 44 }} />;
 
@@ -640,8 +688,8 @@ function FichaImpl({ item, ubicaciones, emps, maquinas, estantes, perms: permsBa
 
     {historial.length > 0 && <details>
       <summary style={{ fontSize: 12, color: "var(--text-3)", cursor: "pointer", fontWeight: 700 }}>Historial reciente ({historial.length})</summary>
-      <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 8 }}>
-        {historial.map(m => <div key={m.id} style={{ fontSize: 12, color: "var(--text-2)", display: "flex", gap: 8, flexWrap: "wrap" }}><span style={{ color: "var(--text-3)", whiteSpace: "nowrap", fontFamily: "var(--mono)" }}>{fmtDT(m.at)}</span><span><b>{ACCIONES[m.accion] || m.accion}</b> · {textoMovimiento(m, ubicaciones)}{m.motivo ? ` · ${m.motivo}` : ""} <span style={{ color: "var(--text-3)" }}>— {m.byName || m.by}</span></span></div>)}
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 6 }}>
+        {historial.map(m => <FilaMov key={m.id} m={m} ubicaciones={ubicaciones} sinNombre conFecha isMobile={isMobile} />)}
       </div>
     </details>}
     {perms.eliminar && <div style={{ display: "flex", justifyContent: "flex-end" }}><button type="button" onClick={() => onEliminar(item)} style={{ background: "none", border: "none", color: C_ROJO.color, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: 12 }}>Eliminar artículo</button></div>}
@@ -939,6 +987,7 @@ export default function GeoInventoryModule({ userRole, userName, userKey, onBack
   const [cerrados, setCerradosRaw] = useState(() => { try { return JSON.parse(localStorage.getItem("gt-inv-grupos-cerrados") || "[]"); } catch { return []; } });
   const toggleGrupo = (k) => setCerradosRaw(p => { const n = p.includes(k) ? p.filter(x => x !== k) : [...p, k]; try { localStorage.setItem("gt-inv-grupos-cerrados", JSON.stringify(n)); } catch {} return n; });
   const [movUbic, setMovUbic] = useState("");
+  const [movTipo, setMovTipo] = useState("");
   const [qUbic, setQUbic] = useState("");
   const anchoGrande = !useIsMobile(1000);
   const usuarios = [...USERS.filter(x => x.role !== "marcaje"), ...usuariosNube].map(x => ({ username: x.username, label: x.label, role: x.role }));
@@ -1448,9 +1497,9 @@ export default function GeoInventoryModule({ userRole, userName, userKey, onBack
           <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 800, color: "#6E6862" }}><Ico d={ICO[c.id]} size={14} />{c.label} · {l.length}</div>
           <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0,1fr)" : "repeat(auto-fill, minmax(340px, 1fr))", gap: 8 }}>{l.map(it => filaItem(it, { mostrarUbic: false, en: u2.id }))}</div>
         </div>)}
-      {movsAqui.length > 0 && <div className="gt-vidrio" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 6 }}>
+      {movsAqui.length > 0 && <div className="gt-vidrio" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 4 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}><div className="gt-label" style={{ color: "var(--text-3)" }}>Movimientos de aquí</div><button type="button" onClick={() => { setMovUbic(u2.id); setSec("movimientos"); }} style={{ background: "none", border: "none", color: ORANGE_DARK, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", fontSize: 12 }}>Ver todos →</button></div>
-        {movsAqui.slice(0, 6).map(m => <div key={m.id} style={{ display: "flex", gap: 10, fontSize: 12.5, alignItems: "baseline", flexWrap: "wrap" }}><span style={{ fontFamily: "var(--mono)", color: "var(--text-3)", fontSize: 11, whiteSpace: "nowrap" }}>{fmtDT(m.at)}</span><span style={{ flex: 1, minWidth: 160 }}><b>{ACCIONES[m.accion] || m.accion}</b> · {m.nombre} · {textoMovimiento(m, ubicaciones)}</span><span style={{ color: "var(--text-3)", fontSize: 11.5 }}>{m.byName || m.by}</span></div>)}
+        <div>{movsAqui.slice(0, 6).map(m => <FilaMov key={m.id} m={m} ubicaciones={ubicaciones} unidad={items.find(i => i.id === m.itemId)?.unidad} conFecha isMobile={isMobile} onClick={() => { if (items.some(i => i.id === m.itemId)) setModal({ t: "ficha", id: m.itemId }); }} />)}</div>
       </div>}
     </div>;
   };
@@ -1601,23 +1650,29 @@ export default function GeoInventoryModule({ userRole, userName, userKey, onBack
     </div>;
   };
   const renderMovimientos = () => {
-    const lista = (movUbic ? movimientosDe(movs, movUbic) : [...movs]).filter(m => !perms.soloLoSuyo || [m.a, m.de, m.en].some(x => x && editables.has(x))).filter(m => !movQ || `${m.codigo} ${m.nombre} ${m.byName} ${m.motivo || ""}`.toLowerCase().includes(movQ.toLowerCase())).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const base = (movUbic ? movimientosDe(movs, movUbic) : [...movs]).filter(m => !perms.soloLoSuyo || [m.a, m.de, m.en].some(x => x && editables.has(x))).filter(m => !movQ || `${m.codigo} ${m.nombre} ${m.byName} ${m.motivo || ""} ${m.envioParcial?.comentario || ""} ${m.entregadoNombre || ""}`.toLowerCase().includes(movQ.toLowerCase()));
+    const TIPOS_MOV = [["", "Todo", () => true], ["salida", "Envíos y salidas", m => m.accion === "salida"], ["entrada", "Entradas", m => m.accion === "entrada" || m.accion === "crear"], ["conteo", "Conteos y ajustes", m => m.accion === "conteo" || m.accion === "ajuste"], ["otros", "Otros", m => !["salida", "entrada", "crear", "conteo", "ajuste"].includes(m.accion)]];
+    const filtroTipo = (TIPOS_MOV.find(t => t[0] === movTipo) || TIPOS_MOV[0])[2];
+    const lista = base.filter(filtroTipo).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    // Resumen del día: lo que salió, por artículo y destino ("200 Cemento HE → VILLA SAN MIGUEL").
+    const salidasDe = (l) => { const r = {}; l.filter(m => m.accion === "salida").forEach(m => { const k = `${m.itemId}|${m.a || ""}`; r[k] = r[k] || { nombre: m.nombre, a: m.a, q: 0, n: 0, unidad: items.find(i => i.id === m.itemId)?.unidad || "" }; r[k].q += num(m.cantidad); r[k].n++; }); return Object.values(r).sort((a, b) => b.q - a.q); };
     const porDia = {}; lista.forEach(m => { const d = diaDe(m.at); (porDia[d] = porDia[d] || []).push(m); });
     const cargarMesAnterior = async () => { const ultimo = mesesMov[mesesMov.length - 1]; const [y, mo] = ultimo.replace("inv-mov-", "").split("-").map(Number); const prev = keyMovimientos(new Date(y, mo - 2, 1).toISOString()); setMesesMov(p => [...p, prev]); try { const c = await store.getCloud(prev); setMovs(p => [...p, ...(Array.isArray(c) ? c : [])]); } catch {} };
     return <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div className="gt-vidrio" style={{ padding: isMobile ? 10 : 14, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <select value={movUbic} onChange={e => setMovUbic(e.target.value)} style={{ ...CTRL, width: "auto", minHeight: 44, borderRadius: 999, maxWidth: 260, fontWeight: 700 }}><option value="">{perms.soloLoSuyo ? "Mis proyectos" : "Todas las ubicaciones"}</option>{(perms.soloLoSuyo ? misProyectosUbic : ubicaciones).map(u2 => <option key={u2.id} value={u2.id}>{u2.nombre}</option>)}</select>
         <Buscador value={movQ} onChange={setMovQ} placeholder="Buscar por artículo, código o persona" /><span style={{ fontSize: 12, color: "var(--text-3)", whiteSpace: "nowrap" }}>{lista.length}</span>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", width: "100%" }}>{TIPOS_MOV.map(([id, label, f]) => pillBtn(label, movTipo === id, () => setMovTipo(id), { n: base.filter(f).length, key: id || "todo" }))}</div>
       </div>
       {lista.length === 0 && <Vacio>Sin movimientos todavía.</Vacio>}
-      {Object.keys(porDia).map(d => <div key={d} className="gt-vidrio" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 6 }}>
-        <div className="gt-label" style={{ color: "var(--text-3)", textTransform: "capitalize" }}>{fmtDia(d + "T12:00:00")}</div>
-        {porDia[d].map(m => <div key={m.id} role="button" tabIndex={0} onClick={() => { const it = items.find(i => i.id === m.itemId); if (it) setModal({ t: "ficha", id: it.id }); }} style={{ display: "flex", gap: 10, fontSize: 12.5, alignItems: "baseline", flexWrap: "wrap", cursor: "pointer", padding: "4px 0" }}>
-          <span style={{ fontFamily: "var(--mono)", color: "var(--text-3)", fontSize: 11, whiteSpace: "nowrap" }}>{new Date(m.at).toLocaleTimeString("es-HN", { hour: "2-digit", minute: "2-digit" })}</span>
-          <span style={{ flex: 1, minWidth: 180 }}><b>{ACCIONES[m.accion] || m.accion}</b> · {m.nombre} <span style={{ color: "var(--text-3)" }}>({m.codigo})</span> · {textoMovimiento(m, ubicaciones)}{m.motivo ? <span style={{ color: "var(--text-2)" }}> · {m.motivo}</span> : ""}</span>
-          <span style={{ color: "var(--text-3)", fontSize: 11.5 }}>{m.byName || m.by}</span>
-        </div>)}
-      </div>)}
+      {Object.keys(porDia).map(d => { const sal = salidasDe(porDia[d]); return <div key={d} className="gt-vidrio" style={{ padding: isMobile ? 12 : 16, display: "flex", flexDirection: "column", gap: 4 }}>
+        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+          <div style={{ font: "800 16px/1.2 var(--display)", color: CHARCOAL }}>{(t => t.charAt(0).toUpperCase() + t.slice(1))(fmtDia(d + "T12:00:00"))}</div>
+          <div style={{ fontSize: 12, color: "var(--text-3)" }}>{porDia[d].length} {porDia[d].length === 1 ? "movimiento" : "movimientos"}</div>
+        </div>
+        {sal.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "4px 0 6px" }}>{sal.map((x, i) => <span key={i} style={{ fontSize: 12.5, padding: "5px 11px", borderRadius: 999, background: C_NARANJA.bg, color: C_NARANJA.color }}>Salieron <b>{fmtN(x.q)}</b> {x.nombre}{x.a ? <> → <b>{nombreUbicacion(ubicaciones, x.a)}</b></> : null}{x.n > 1 ? <span style={{ opacity: .75 }}> · en {x.n} envíos</span> : null}</span>)}</div>}
+        {porDia[d].map(m => <FilaMov key={m.id} m={m} ubicaciones={ubicaciones} unidad={items.find(i => i.id === m.itemId)?.unidad} isMobile={isMobile} onClick={() => { if (items.some(i => i.id === m.itemId)) setModal({ t: "ficha", id: m.itemId }); }} />)}
+      </div>; })}
       <div style={{ display: "flex", justifyContent: "center" }}><Btn variant="ghost" onClick={cargarMesAnterior}>Cargar un mes más atrás</Btn></div>
     </div>;
   };

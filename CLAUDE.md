@@ -2745,6 +2745,7 @@ prueba sin limpiarlos después. Verificaciones destructivas: usar períodos dumm
   Óscar ve "Tus ubicaciones" con el Almacén, puede Agregar y no ve Quitar;
   PDF de etiquetas revisado como imagen. Todo borrado después y el
   responsable real del Almacén (Óscar) quedó intacto.
+  **HISTORIAL MÁS LEGIBLE (1-dic-2026, Gerson: "no me gusta la visibilidad del historial de envíos")**: `FilaMov` (a nivel de módulo) es la fila ÚNICA del historial en la pestaña Movimientos, en "Movimientos de aquí" de cada ubicación y en el historial de la ficha: la cantidad en grande a la izquierda con el tipo debajo (salida naranja · entrada/creado verde · conteo azul · ajuste ámbar), el artículo con su unidad, la ruta "Almacén Central → VILLA SAN MIGUEL → quien recibió", chips "Planificación · para el mié 2 dic", "Parcial · 120 de 240 · motivo" y "Registro del día", y el comentario en su cajita (el motivo automático de la planificación no se repite). En el celular la hora y quién van debajo. Movimientos suma pills Todo · Envíos y salidas · Entradas · Conteos y ajustes · Otros (`movTipo`) y, por día, el resumen "Salieron 200 Cemento HE America Estructural → VILLA SAN MIGUEL · en 3 envíos".
   **Segunda foto de la caja (20-oct-2026, Gerson)**: las cajas llevan `foto2`
   OPCIONAL (cómo se ve la caja con lo que trae). Se carga en Agregar (cuadro
   "Foto de la caja"), en Editar y "Otra igual" la copia. SOLO se ve en la ficha
