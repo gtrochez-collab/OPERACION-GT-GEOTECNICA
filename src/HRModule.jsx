@@ -1824,6 +1824,16 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
             </div>
           </span>
         </label>}
+        {/* IHSS de honorarios (30-nov-2026): los afiliados cotizan siempre en la 2Q. */}
+        {f.contractType === "honorarios" && !hideSalary && <label style={{ gridColumn: "1/-1", display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", background: "#F1F0ED", border: "1px solid #E2DFDA", borderRadius: 10, fontSize: 13, color: "#2C2A28", cursor: "pointer" }}>
+          <input type="checkbox" checked={!!f.cotizaIhss} onChange={e => u("cotizaIhss", e.target.checked)} style={{ width: 16, height: 16, cursor: "pointer", accentColor: "#E8762D" }} />
+          <span>
+            <b>Cotiza IHSS · descontar L 595.16 en la segunda quincena</b>
+            <div style={{ fontSize: 11, color: "#6E6862", marginTop: 2 }}>
+              Para los de honorarios afiliados al Seguro Social. La planilla lo descuenta sola, igual que a los permanentes.
+            </div>
+          </span>
+        </label>}
         <label style={{ gridColumn: "1/-1", display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", background: "#FEF3C7", border: "1px solid #FDE68A", borderRadius: 10, fontSize: 13, color: "#92400E", cursor: "pointer" }}>
           <input type="checkbox" checked={!!f.payByHour} onChange={e => u("payByHour", e.target.checked)} style={{ width: 16, height: 16, cursor: "pointer" }} />
           <span>

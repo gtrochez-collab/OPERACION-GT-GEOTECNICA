@@ -33,6 +33,12 @@ test("RAP e IHSS como en la hoja de Carolina (2Q); nada en 1Q", () => {
   assert.equal(ds.ihss, IHSS_CUOTA); assert.equal(ds.rap, 0);
   // Exento marcado en la ficha
   assert.equal(deduccionesLey(emp({ sinRap: true }), "2Q").rap, 0);
+  // Honorarios: IHSS solo si cotizan (casilla en la ficha), sin RAP; nada en 1Q
+  const hon = (x) => emp({ contractType: "honorarios", ...x });
+  assert.deepEqual(Object.values(deduccionesLey(hon({}), "2Q")).slice(0, 3), [0, 0, 0]);
+  const dh = deduccionesLey(hon({ cotizaIhss: true }), "2Q");
+  assert.deepEqual([dh.ihss, dh.rap], [IHSS_CUOTA, 0]);
+  assert.equal(deduccionesLey(hon({ cotizaIhss: true }), "1Q").ihss, 0);
 });
 
 test("ordinario = mensual/2 aunque la 2Q tenga 16 días; feriados y domingos como Carolina", () => {

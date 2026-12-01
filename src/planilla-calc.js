@@ -91,6 +91,11 @@ export const deduccionesLey = (emp, quincena) => {
     if (!emp.sinIhss) out.ihss = IHSS_CUOTA;
     if (emp.company === "geotecnica" && ct === "permanent" && !emp.sinRap) out.rap = calcRAP(emp.salary);
     out.isr = r2(emp.isrMensual);
+  } else if (ct === "honorarios" && emp.cotizaIhss && !emp.sinIhss) {
+    // 30-nov-2026 (Gerson): los de honorarios afiliados al IHSS también cotizan,
+    // siempre (Allan, Edwin Johan, Melissa, Óscar Alvarado; Mauro no). Casilla
+    // "Cotiza IHSS" en su ficha.
+    out.ihss = IHSS_CUOTA;
   }
   return out;
 };

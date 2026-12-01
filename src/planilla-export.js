@@ -1034,7 +1034,7 @@ export const construirPlanillaExcel = async ({ empresa, periodo, quincena, lines
     { ...porK.ord, h: "Honorarios del período" },
     "bq", "ferL", "oi", "ting", "nspL", "tardeL",
     { ...porK.isr, h: "ISR (12.5 % quincenales)", ley: false },
-    "coop", "od", "tded", "neto", "metodo", "nota",
+    "ihss", "coop", "od", "tded", "neto", "metodo", "nota",
   ].map(x => typeof x === "string" ? porK[x] : x);
   armarHoja("Planilla", "Planilla de sueldos y salarios", colsSal, grupos.filter(g => !g.hon), { cierre: true, ocultarLey: !ley && !sv });
   if (linesHon.length) armarHoja("Honorarios", "Planilla de honorarios profesionales", colsHon, grupos.filter(g => g.hon));
