@@ -715,8 +715,13 @@ export default function GeoSupplyModule({ userRole, userName, userKey, userProye
   const [dandoEnvio, setDandoEnvio] = useState("");
   const cargarEnvios = async () => {
     try {
-      const [pg, it, ci] = await Promise.all([store.getCloud("sp-programaciones"), store.getCloud("inv-items"), store.getCloud("sp-cierres").catch(() => [])]);
-      setEnvios(enviosPendientes({ progs: Array.isArray(pg) ? pg : [], items: Array.isArray(it) ? it : [], cierres: Array.isArray(ci) ? ci : [], hoy: hoyISO() }));
+      const hoy = hoyISO();
+      const mesAnt = (() => { const [a, m] = hoy.split("-").map(Number); return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`; })();
+      const [pg, it, ci, mv1, mv0] = await Promise.all([store.getCloud("sp-programaciones"), store.getCloud("inv-items"), store.getCloud("sp-cierres").catch(() => []), store.getCloud(`inv-mov-${hoy.slice(0, 7)}`).catch(() => []), store.getCloud(`inv-mov-${mesAnt}`).catch(() => [])]);
+      const lista = enviosPendientes({ progs: Array.isArray(pg) ? pg : [], items: Array.isArray(it) ? it : [], cierres: Array.isArray(ci) ? ci : [], hoy });
+      // Lo que ya salió para esa fecha (envíos parciales con su motivo): se muestra en la fila.
+      const movs = [...(Array.isArray(mv0) ? mv0 : []), ...(Array.isArray(mv1) ? mv1 : [])].filter(m => m && m.dePlanificacion && m.accion === "salida");
+      setEnvios(lista.map(e => ({ ...e, yaSalieron: movs.filter(m => m.itemId === e.itemId && m.paraFecha === e.fecha && m.a === `proy:${e.short}`) })));
     } catch { /* sin nube: queda como estaba */ }
   };
   useEffect(() => { cargarEnvios(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1556,7 +1561,7 @@ export default function GeoSupplyModule({ userRole, userName, userKey, userProye
     // ENVÍOS AUTOMÁTICOS de la planificación (25-nov-2026, Gerson: "dentro del
     // proyecto que ya hay, en naranja, que vean estas alertas automáticas").
     const enviosDe = (k) => envios.filter(e => e.short === k);
-    const filasEnvio = (k) => enviosDe(k).map(x => <FilaEnvio key={x.key} x={x} puedeDar={puede} dando={dandoEnvio} onDar={async () => { setDandoEnvio(x.key); try { if (await darSalidaEnvio(x, { username: userKey, nombre: userName })) await cargarEnvios(); } finally { setDandoEnvio(""); } }} />);
+    const filasEnvio = (k) => enviosDe(k).map(x => <FilaEnvio key={x.key} x={x} puedeDar={puede} dando={dandoEnvio} onDar={async (op) => { setDandoEnvio(x.key); try { const ok = await darSalidaEnvio(x, { username: userKey, nombre: userName }, op); if (ok) await cargarEnvios(); return ok; } finally { setDandoEnvio(""); } }} />);
     const chipEnvio = (k) => enviosDe(k).length > 0 && <Chip c={C_NARANJA}>Mandar {enviosDe(k).map(e => `${fmtCant(e.cantidad)} ${e.material}`).join(" · ")}</Chip>;
     const enGrupoPl = new Set(gruposPl.map(g => g.k)), enGrupoRev = new Set(grupos.map(g => g.k));
     const sueltos = [...new Set(envios.map(e => e.short))].filter(k => !enGrupoPl.has(k) && !enGrupoRev.has(k));
