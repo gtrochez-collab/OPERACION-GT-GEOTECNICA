@@ -139,7 +139,7 @@ const MODULES = [
     icon: "🚛",
     desc: "Flota, rutas y despachos.",
     accent: "#2D4A6B",
-    roles: ["admin", "logistica", "recepcion", "motorista"],
+    roles: ["admin", "logistica", "recepcion", "motorista", "coordinador_maquinas"],   // Fernando: solo lectura (1-dic-2026)
   },
   {
     id: "geoclock",
