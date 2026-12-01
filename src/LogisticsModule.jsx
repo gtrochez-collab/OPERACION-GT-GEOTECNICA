@@ -1789,6 +1789,8 @@ export default function LogisticsModule({ userRole, userName, userKey, userEmpId
     { id: "flota", label: "Flota" },
     { id: "mant", label: "Mantenimientos" },
     { id: "motoristas", label: "Motoristas" },
+    // Admin (1-dic-2026, Gerson): también ve "Mi carro" para enseñárselo a los motoristas.
+    ...(isAdmin ? [{ id: "micarro", label: "Mi carro" }] : []),
   ];
   if (!loaded) return <PantallaCarga titulo="GeoLogistics" />;
   const secOk = nav.some(n => n.id === sec) ? sec : nav[0].id;
