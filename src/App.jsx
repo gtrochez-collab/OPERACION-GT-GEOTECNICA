@@ -51,7 +51,7 @@ const MODULES = [
     // Hub de RRHH (20-oct-2026): TODOS los usuarios entran (menos la tablet de
     // marcaje). Los que no son de RRHH ven SOLO su portal "Mi RRHH" (su
     // asistencia de GeoClock y sus solicitudes); el recorte vive en HRModule.
-    roles: ["admin", "tesoreria", "asistente", "costos", "recepcion", "asistente_compras", "logistica", "gerencia", "coordinador", "coordinador_maquinas", "compras_ops", "residente", "visor_compras", "almacenista", "almacen_visor", "planificacion", "motorista", "contabilidad"],
+    roles: ["admin", "tesoreria", "asistente", "costos", "recepcion", "asistente_compras", "logistica", "gerencia", "coordinador", "coordinador_maquinas", "compras_ops", "residente", "visor_compras", "almacenista", "almacen_visor", "planificacion", "motorista", "contabilidad", "asistente_sv"],
   },
   {
     id: "compras-operaciones",
@@ -60,7 +60,7 @@ const MODULES = [
     icon: "🛒",
     desc: "Compras, pagos y cierre contable.",
     accent: "#8B3A3A",
-    roles: ["admin", "tesoreria", "gerencia", "costos", "recepcion", "asistente_compras", "visor_compras", "compras_ops", "cierre_conta"],
+    roles: ["admin", "tesoreria", "gerencia", "costos", "recepcion", "asistente_compras", "visor_compras", "compras_ops", "cierre_conta", "asistente_sv"],
   },
   {
     // GeoSupply (2-oct-2026): solicitudes de material del residente →

@@ -83,13 +83,18 @@ export const ROLE_LABEL = {
   // GeoFinance (27-nov-2026): Contabilidad valida las facturas de las cajas
   // chicas conforme los ingenieros las registran, y cierra la caja.
   contabilidad:       "Contabilidad",
+  // Asistente administrativa de El Salvador (2-dic-2026, Gerson: "marca la
+  // asistencia en GeoTeam y carga los POs en GeoShopping"). GeoTeam: solo
+  // Asistencia y Mi RRHH, sin montos. GeoShopping: carga solicitudes como
+  // BORRADOR; otra persona las valida y las manda a Tesorería.
+  asistente_sv:       "Asistente administrativa (El Salvador)",
 };
 
 // Roles que puede asignar Gerson al dar acceso desde GeoTeam. Admin NO: el
 // administrador se agrega a mano en este archivo.
 // `operaciones` (9-nov-2026): países a los que entra el usuario (hn · sv). Sin el
 // campo = solo Honduras. Con más de uno, al entrar elige en el mapa.
-export const ROLES_ASIGNABLES = ["residente", "planificacion", "gerencia", "visor_compras", "recepcion", "logistica", "asistente_compras", "compras_ops", "costos", "tesoreria", "cierre_conta", "motorista", "contabilidad"];
+export const ROLES_ASIGNABLES = ["residente", "planificacion", "gerencia", "visor_compras", "recepcion", "logistica", "asistente_compras", "compras_ops", "costos", "tesoreria", "cierre_conta", "motorista", "contabilidad", "asistente_sv"];
 
 // Color para el avatar de cada usuario (rotativo segun el username)
 export const userColor = (username) => {

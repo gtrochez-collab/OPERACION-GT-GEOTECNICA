@@ -1263,7 +1263,7 @@ function PrioridadAddModal({ candidatas, ccColor, onClose, onAdd }) {
   </Modal>;
 }
 
-function PurchaseFormImpl({ purchase, co, userName, setModal, getProject, allProjects, purchases, providers, addAudit, saveOrAlert, upsertProvider, presupuestos, tasa, calcDisponible, encolarPago, prefijo = PREFIJO_CODIGO, moduloPartida = "compras", machines = null }) {
+function PurchaseFormImpl({ purchase, co, userName, setModal, getProject, allProjects, purchases, providers, addAudit, saveOrAlert, upsertProvider, presupuestos, tasa, calcDisponible, encolarPago, prefijo = PREFIJO_CODIGO, moduloPartida = "compras", machines = null, soloBorrador = false }) {
   const [saving, setSaving] = useState(false);
   const [f, setF] = useState(purchase || {
     company: co, projectCode: "", provider: "", description: "",
@@ -1962,7 +1962,9 @@ function PurchaseFormImpl({ purchase, co, userName, setModal, getProject, allPro
     />
 
     <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 10, padding: 12, fontSize: 12, color: "#64748b" }}>
-      💡 Al <b>Aprobar</b> la solicitud pasa a Tesoreria con estado <b>Pendiente Lic. Carolina</b>. Antes de aprobar podes guardar como <b>Borrador</b> y completar luego.
+      {soloBorrador
+        ? <>💡 Guardá la solicitud como <b>Borrador</b>. Otra persona la revisa, la aprueba y la envía a Tesorería.</>
+        : <>💡 Al <b>Aprobar</b> la solicitud pasa a Tesoreria con estado <b>Pendiente Lic. Carolina</b>. Antes de aprobar podes guardar como <b>Borrador</b> y completar luego.</>}
     </div>
 
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
@@ -1993,7 +1995,7 @@ function PurchaseFormImpl({ purchase, co, userName, setModal, getProject, allPro
             setSaving(false);
           }
         }}>{saving ? "..." : "💾 Guardar borrador"}</Btn>
-        <Btn variant="success" disabled={saving} onClick={async () => {
+        {!soloBorrador && <Btn variant="success" disabled={saving} onClick={async () => {
           if (!f.projectCode || !f.provider || (lineasLibres && !esMaqForm && !lineasMValidas.length && !String(extraForm || "").trim()) || !f.amount || !f.quoteNumber || !f.opsResponsible) return alert(lineasLibres && !esMaqForm && !lineasMValidas.length ? "Para aprobar: complete proyecto, proveedor, monto, N° cotizacion, responsable y al menos una línea" : "Para aprobar: complete proyecto, proveedor, monto, N° cotizacion y responsable");
           { const eCC = errorPartidaCC(true); if (eCC) return alert(eCC); }   // GeoCost: partida + sobregiro
           const parc = camposParcial(true); if (parc.error) return alert(parc.error);
@@ -2022,7 +2024,7 @@ function PurchaseFormImpl({ purchase, co, userName, setModal, getProject, allPro
           } finally {
             setSaving(false);
           }
-        }}>{saving ? "..." : "✓ Aprobar y enviar a Tesoreria"}</Btn>
+        }}>{saving ? "..." : "✓ Aprobar y enviar a Tesoreria"}</Btn>}
       </div>
     </div>
   </div>;
@@ -3184,7 +3186,12 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
   //         pagadas) + Proveedores (CRUD). NO crea solicitudes, NO aprueba, NO paga.
   //         Su funcion: coordinar con proveedores la fecha de retiro y enviar la orden
   //         a Logistica cuando este confirmada. Cambio solicitado jun-2026.
+  // Asistente administrativa de El Salvador (2-dic-2026): CARGA los POs como
+  // BORRADOR y los edita mientras sigan en borrador; NO valida, NO envía a
+  // Tesorería y no toca proyectos. Solo ve la lista de Solicitudes.
+  const isAsistenteSV = !esMaq && userRole === "asistente_sv";
   const canCreate = isAdmin || isCostos || isCoordinadorMaquinas;                                          // crear/editar/validar solicitudes + editar proyectos
+  const canDraft = canCreate || isAsistenteSV;                                                             // crear/editar BORRADORES
   const canPay = isTesoreria;                                                     // SOLO Carolina registra pago y cambia estado financiero
   const canViewOnly = isGerencia || isVisorCompras;                               // gerencia y visor de compras (Arturo) son read-only
   const canEditDelivery = isAdmin || isCostos || isRecepcion || isCoordinadorMaquinas;                     // subir/editar fichas de recibido
@@ -5155,7 +5162,7 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
       setP(saved); updatePurchase(saved);
     };
 
-    const canEditOps = canCreate && (p.status === "borrador" || p.status === "validado");
+    const canEditOps = canCreate ? (p.status === "borrador" || p.status === "validado") : (isAsistenteSV && p.status === "borrador" && !esBorradorSupply(p));
     // PAGOS EN EMERGENCIA: admin (Gerson) y costos (Christian) pueden registrar
     // pago + subir comprobante cuando Carolina no esta disponible. Carolina
     // sigue siendo la primaria — esto es solo para no quedarse trabados.
@@ -8925,7 +8932,7 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
           <span style={{ color: "#64748b", fontSize: 13 }}>{isMobile ? `${filtered.length} solicitudes` : `${filtered.length} de ${cp.length} solicitudes`}</span>
         </span>
         {isAdmin && cp.some(p => p && !p.codigo) && <Btn variant="ghost" onClick={asignarCodigosFaltantes} title="Numera las solicitudes viejas que todavía no tienen código">Asignar códigos faltantes ({purchases.filter(p => p && !p.codigo).length})</Btn>}
-        {canCreate && <Btn variant="primary" onClick={() => setModal({ t: "new" })}>+ Nueva solicitud</Btn>}
+        {canDraft && <Btn variant="primary" onClick={() => setModal({ t: "new" })}>+ Nueva solicitud</Btn>}
         {!canCreate && canPay && <div style={{ fontSize: 12, color: "#64748b" }}>Click en una fila para revisar y gestionar el pago →</div>}
       </div>
 
@@ -9215,8 +9222,8 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
     if (!modal) return null;
     const m = modal;
     switch (m.t) {
-      case "new": return <Modal title="Nueva solicitud de compra" onClose={() => setModal(null)} wide><PurchaseFormImpl co={co} userName={userName} setModal={setModal} getProject={getProject} allProjects={allProjects} purchases={purchases} providers={providers} addAudit={addAudit} saveOrAlert={saveOrAlert} upsertProvider={upsertProvider} presupuestos={presupuestos} tasa={tasaCC} calcDisponible={calcDisponible} encolarPago={encolarPago} prefijo={CFG.prefijo} moduloPartida={CFG.moduloPartida} machines={esMaq ? machines : null} /></Modal>;
-      case "edit": return <Modal title={`Editar solicitud — ${m.d.provider}`} onClose={() => setModal(null)} wide><PurchaseFormImpl purchase={m.d} co={co} userName={userName} setModal={setModal} getProject={getProject} allProjects={allProjects} purchases={purchases} providers={providers} addAudit={addAudit} saveOrAlert={saveOrAlert} upsertProvider={upsertProvider} presupuestos={presupuestos} tasa={tasaCC} calcDisponible={calcDisponible} encolarPago={encolarPago} prefijo={CFG.prefijo} moduloPartida={CFG.moduloPartida} machines={esMaq ? machines : null} /></Modal>;
+      case "new": return <Modal title="Nueva solicitud de compra" onClose={() => setModal(null)} wide><PurchaseFormImpl co={co} userName={userName} setModal={setModal} getProject={getProject} allProjects={allProjects} purchases={purchases} providers={providers} addAudit={addAudit} saveOrAlert={saveOrAlert} upsertProvider={upsertProvider} presupuestos={presupuestos} tasa={tasaCC} calcDisponible={calcDisponible} encolarPago={encolarPago} prefijo={CFG.prefijo} moduloPartida={CFG.moduloPartida} machines={esMaq ? machines : null} soloBorrador={isAsistenteSV} /></Modal>;
+      case "edit": return <Modal title={`Editar solicitud — ${m.d.provider}`} onClose={() => setModal(null)} wide><PurchaseFormImpl purchase={m.d} co={co} userName={userName} setModal={setModal} getProject={getProject} allProjects={allProjects} purchases={purchases} providers={providers} addAudit={addAudit} saveOrAlert={saveOrAlert} upsertProvider={upsertProvider} presupuestos={presupuestos} tasa={tasaCC} calcDisponible={calcDisponible} encolarPago={encolarPago} prefijo={CFG.prefijo} moduloPartida={CFG.moduloPartida} machines={esMaq ? machines : null} soloBorrador={isAsistenteSV} /></Modal>;
       case "detail": return <Modal title={`Solicitud: ${m.d.provider} — ${m.d.projectCode}`} onClose={() => setModal(null)} wide><DetailView purchase={m.d} /></Modal>;
       case "borrador-supply": return <Modal title={`${m.d.codigo} — ${m.d.provider}`} onClose={() => setModal(null)} wide><BorradorSupplyFormImpl purchase={purchases.find(x => x.id === m.d.id) || m.d} presupuestos={presupuestos} providers={providers} purchases={purchases} calcDisponible={calcDisponible} tasa={tasaCC} puedeEnviar={canCreate} userName={userName} setModal={setModal} updatePurchase={updatePurchase} addAudit={addAudit} enviar={(p) => enviarBorradoresATesoreria([p])} devolver={esMaq ? null : devolverBorradorACompras} verArchivo={async (ref) => { try { const full = await store.getCloud(fileKey(ref.fileId)); if (!full?.dataUrl) return alert("No se pudo cargar el archivo."); setVisorGlobal({ ...full, name: full.name || ref.name }); } catch (e) { alert("Error: " + (e?.message || e)); } }} setProviders={setProviders} /></Modal>;
       case "corregir": return <Modal title={`Corregir proyecto / partida — ${m.d.codigo || m.d.provider}`} onClose={() => setModal(null)} wide><CorreccionFormImpl purchase={m.d} setModal={setModal} allProjects={allProjects} presupuestos={presupuestos} tasa={tasaCC} calcDisponible={calcDisponible} updatePurchase={updatePurchase} addAudit={addAudit} userName={userName} moduloPartida={CFG.moduloPartida} /></Modal>;
@@ -9348,6 +9355,8 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
   const canSeeCostosMaq = esMaq && (isAdmin || isGerencia || isCostos);
   const visibleNav = isCierreConta
     ? allNav.filter(n => n.id === "accounting" || n.id === "providers")
+    : isAsistenteSV
+    ? allNav.filter(n => n.id === "list")
     : isAsistenteCompras && !esMaq
     ? allNav.filter(n => n.id === "ana" || n.id === "entregas" || n.id === "accounting" || n.id === "providers")
     : allNav.filter(n => {
@@ -9361,6 +9370,7 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
     : isTesoreria ? "Tesoreria"
     : isGerencia ? "Gerencia (solo lectura)"
     : isCierreConta ? "Cierre contable (solo lectura)"
+    : isAsistenteSV ? "Asistente administrativa (borradores)"
     : isVisorCompras ? "Visor de Compras (solo lectura)"
     : userRole === "compras_ops" ? "Compras / Operaciones"
     : isCostos ? "Costos / Operaciones"

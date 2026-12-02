@@ -877,7 +877,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
   // Hub de RRHH (20-oct-2026): los roles que NO son de RRHH entran SOLO a su
   // portal "Mi RRHH" (residentes, Fernando, Arturo, visores…). Los de RRHH
   // ven además la bandeja "Solicitudes" y su propio "Mi RRHH" al final.
-  const ROLES_RRHH = ["admin", "tesoreria", "asistente", "costos", "recepcion", "asistente_compras", "logistica", "gerencia"];
+  const ROLES_RRHH = ["admin", "tesoreria", "asistente", "costos", "recepcion", "asistente_compras", "logistica", "gerencia", "asistente_sv"];
   const esPortalSolo = !ROLES_RRHH.includes(userRole);
   const [solicitudes, setSolicitudes] = useState([]);
   const [solicitudesErr, setSolicitudesErr] = useState("");
@@ -910,7 +910,10 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
   // marcan desde SU tablet (plantel/almacén). Sin montos (hideSalary).
   const isOscarTardies = userRole === "logistica";
   // Quien NO puede ver montos de salario/bonificacion en la ficha.
-  const hideSalary = isAnaRH || isPhotoOnly || isOscarTardies;
+  // Asistente administrativa de El Salvador (2-dic-2026): marca la asistencia;
+  // sin montos ni planilla.
+  const isAsistenteSV = userRole === "asistente_sv";
+  const hideSalary = isAnaRH || isPhotoOnly || isOscarTardies || isAsistenteSV;
   const isReadOnly = userRole === "gerencia" || userRole === "costos";
   const [co, setCo] = useState("subterra");
   // La sección se recuerda en la sesión: al volver de GeoClock (abierto desde
@@ -1582,7 +1585,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
   const nav = esPortalSolo ? allNav.filter(n => n.id === "mi")
     : isAsistente ? allNav.filter(n => ["asistencia", "mi"].includes(n.id))
     : isPhotoOnly ? allNav.filter(n => ["employees", "mi"].includes(n.id))
-    : isOscarTardies ? allNav.filter(n => ["asistencia", "mi"].includes(n.id))
+    : isOscarTardies || isAsistenteSV ? allNav.filter(n => ["asistencia", "mi"].includes(n.id))
     : isAnaRH ? allNav.filter(n => ANA_TABS.includes(n.id))
     : allNav;
   // Las secciones viejas (attendance / tardanzas / horasextras) ahora viven
