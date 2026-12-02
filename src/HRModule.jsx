@@ -887,7 +887,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
   const [miSub, setMiSub] = useState("");             // "" | campo (Asistencia de campo: jornales)
   // Responsables de jornales por proyecto: quien tiene alguno ve "Asistencia de campo" (Óscar, residentes).
   const { resp: respJornales } = useResponsables();
-  const veCampo = ROLES_RRHH_JORNAL.includes(userRole) || (userRole === "residente") || proyectosDeResponsable(respJornales, userKey).length > 0;
+  const veCampo = ROLES_RRHH_JORNAL.includes(userRole) || (userRole === "residente") || (esSV && userRole === "asistente_sv") || proyectosDeResponsable(respJornales, userKey).length > 0;
   // Hub de ASISTENCIA (23-oct-2026): Asistencia · Llegadas tardías · Horas
   // extras (y el acceso a GeoClock) viven en UNA pestaña con cajas de vidrio.
   const [asisSub, setAsisSubRaw] = useState(() => { try { return sessionStorage.getItem("gt-hr-asis") || ""; } catch { return ""; } });
@@ -5118,8 +5118,11 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
     const puedeClock = ["admin", "coordinador", "tesoreria", "asistente_compras", "logistica"].includes(userRole) && typeof onAbrirModulo === "function";
     const soloTard = isOscarTardies;
     const puedeJornales = ROLES_RRHH_JORNAL.includes(userRole);
-    if (asisSub === "jornales" && puedeJornales) return esSV
-      ? <ContratistasSV proyectos={hrProjects} user={hubUser} puedeEditar onVolver={() => setAsisSub("")} />
+    // La asistente de El Salvador (asistente_sv) marca días y horas extra de los
+    // contratistas, igual que el PM: sin montos ni estimación de pago.
+    const soloContratistasSV = esSV && isAsistenteSV;
+    if (asisSub === "jornales" && (puedeJornales || soloContratistasSV)) return esSV
+      ? <ContratistasSV proyectos={hrProjects} user={hubUser} puedeEditar soloAsistencia={!puedeJornales} onVolver={() => setAsisSub("")} />
       : <AsistenciaJornales user={hubUser} rol={userRole} proyectos={hrProjects} onVolver={() => setAsisSub("")} />;
     if (asisSub) {
       const t = asisSub === "hojas" ? ["Asistencia", "hojas por quincena · " + cc.name] : asisSub === "tardanzas" ? ["Llegadas tardías", `${TOLERANCIA_MIN} min de tolerancia sobre el horario de cada quien · ${cc.name}`] : ["Horas extras", "se pagan quincena vencida · " + cc.name];
@@ -5150,8 +5153,8 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
         <>{chipH(nPend ? `${nPend} por decidir` : "Al día", nPend ? "naranja" : "verde")}{chipH(`${TOLERANCIA_MIN} min de tolerancia`, "gris")}</>)}
       {!soloTard && tarjeta(ICO_HUB.horas, "Horas extras", ultHe ? `Última hoja: ${etiquetaCorta(ultHe.periodo, ultHe.quincena)} · se paga quincena vencida` : "Hojas por quincena, se pagan quincena vencida", che.length, () => setAsisSub("he"), CHARCOAL,
         ultHe ? <>{chipH(`${fmtDias(tHe.hrs)} h`, "gris")}{!hideSalary && chipH(fmtL(tHe.costo), "verde")}</> : null)}
-      {puedeJornales && (esSV
-        ? tarjeta(ICO_HUB.casco, "Contratistas", "Proveedores de servicios: días y horas extra de la quincena, con la estimación de pago (retención de ISR 10 %) en PDF y Excel.", null, () => setAsisSub("jornales"), CHARCOAL)
+      {(puedeJornales || soloContratistasSV) && (esSV
+        ? tarjeta(ICO_HUB.casco, "Contratistas", puedeJornales ? "Proveedores de servicios: días y horas extra de la quincena, con la estimación de pago (retención de ISR 10 %) en PDF y Excel." : "Proveedores de servicios: marcá los días y las horas extra de la quincena.", null, () => setAsisSub("jornales"), CHARCOAL)
         : tarjeta(ICO_HUB.casco, "Jornales", "Personal por día, por proyecto y por corte de 2 semanas (sábado a viernes). Solicitud de pago en PDF con las identidades.", null, () => setAsisSub("jornales"), CHARCOAL))}
       {puedeClock && tarjeta(ICO_HUB.tablet, "GeoClock", "El reloj de las tablets: marcaje, foto y firma, y el registro de entradas y salidas", null, () => onAbrirModulo("geoclock"), CHARCOAL,
         <>{chipH(`${entradasHoy} entrada${entradasHoy === 1 ? "" : "s"} hoy`, entradasHoy ? "verde" : "gris")}</>, !soloTard && puedeJornales)}
