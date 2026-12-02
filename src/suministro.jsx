@@ -8,7 +8,7 @@
 //     residente) contra la programación → para cuántos días alcanza.
 // La lógica pura vive en suministro-calc.js.
 // =====================================================================
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, Fragment } from "react";
 import { store } from "./supabase.js";
 import { hoyISO } from "./fechas.js";
 import { Btn, Chip, Modal, C_GRIS, C_VERDE, C_AMARILLO, C_NARANJA, uid } from "./geocost-ui.jsx";
@@ -17,7 +17,7 @@ import { UNIDADES } from "./geocost-calc.js";
 import { conteoAlDia, ultimoDiaConteo, esConsumible, aplicarMovimiento, keyMovimientos, siguientesCodigos } from "./geoinventory-calc.js";
 import {
   KEY_PROGRAMACIONES, KEY_PROG_HIST, KEY_PROYECTOS_ACTIVOS, DIAS_ROJO, DIAS_META, num, sumarDias, lunesDe, diasDeSemana, diaCorto, fechaCorta,
-  semanasDe, cantidadDia, totalSemana, totalMaterial, programacionVigente, siguienteNumero, ponerCantidad, itemDeMaterial, itemsDeMaterial, coberturaProyecto, sinAcentos, resumenDias,
+  semanasDe, cantidadDia, totalSemana, totalMaterial, programacionVigente, siguienteNumero, ponerCantidad, itemDeMaterial, itemsDeMaterial, coberturaProyecto, sinAcentos, resumenDias, diasEntre, semanaMaterial,
   KEY_CIERRES, enviosPendientes, cierreDe, cierresDe, quedoAntesDe, consumoDia, cumplimientoDia, movimientosProyecto, idUbicProyecto, stockEnProyecto,
 } from "./suministro-calc.js";
 import { saldoDePartida, partidasPedibles } from "./geosupply-calc.js";
@@ -178,8 +178,6 @@ export function PlanificacionVista({ user, proyectos = [], puedeEditar, isMobile
   const opcionesProy = useMemo(() => [...proyectos].filter(p => p.short).sort((a, b) => (activos && activos.has(a.short) ? 0 : 1) - (activos && activos.has(b.short) ? 0 : 1) || String(a.short).localeCompare(String(b.short), "es", { numeric: true })), [proyectos, S.activos]); // eslint-disable-line react-hooks/exhaustive-deps
   const porProy = useMemo(() => { const m = {}; S.progs.filter(p => p && !p.anulada).forEach(p => { (m[p.projectCode] = m[p.projectCode] || []).push(p); }); Object.values(m).forEach(l => l.sort((a, b) => num(b.numero) - num(a.numero))); return m; }, [S.progs]);
 
-  if (editando) return <EditorProgramacion prog={editando} S={S} user={user} proyectos={proyectos} puedeEditar={puedeEditar} isMobile={isMobile} receta={receta} onVolver={() => { setEditando(null); S.cargar(); }} />;
-
   const crear = (short, base = null) => {
     const lunes = lunesDe(hoy);
     setEditando({
@@ -189,11 +187,21 @@ export function PlanificacionVista({ user, proyectos = [], puedeEditar, isMobile
     });
     setNuevo(false);
   };
+  // TABLERO (2-dic-2026, Gerson: "este tipo de calendario no me gusta; me siento
+  // perdido"): al tocar un proyecto se abre su tablero (stock, lo que llegó esta
+  // semana, cuándo se queda sin material y Registrar el día). El calendario de
+  // la programación sigue detrás de "Editar programación".
+  const [abierto, setAbierto] = useState(null);
+  const cobDe = useMemo(() => { const o = {}; Object.keys(porProy).forEach(s => { o[s] = coberturaProyecto({ short: s, prog: porProy[s][0], items: S.items, hoy, cierres: S.cierres }); }); return o; }, [porProy, S.items, S.cierres, hoy]);
+
+  if (editando) return <EditorProgramacion prog={editando} S={S} user={user} proyectos={proyectos} puedeEditar={puedeEditar} isMobile={isMobile} receta={receta} onVolver={() => { setEditando(null); S.cargar(); }} />;
+  if (abierto && porProy[abierto]) return <TableroProyecto short={abierto} lista={porProy[abierto]} S={S} user={user} proyectos={proyectos} puedeEditar={puedeEditar} isMobile={isMobile} receta={receta} onVolver={() => setAbierto(null)} onEditar={(p) => setEditando(p)} onNuevaVersion={() => crear(abierto, porProy[abierto][0])} />;
+
   return <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
     <div className="gt-vidrio" style={{ padding: isMobile ? 14 : 18, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
       <div style={{ flex: 1, minWidth: 220 }}>
-        <div style={{ font: "800 18px/1.2 var(--display)", color: CHARCOAL }}>Programación de entregas</div>
-        <div style={{ fontSize: 12.5, color: "#6E6862", marginTop: 4 }}>Cuánto material necesita cada proyecto por día. Con esto se calcula para cuántos días le alcanza lo que tiene en obra.</div>
+        <div style={{ font: "800 18px/1.2 var(--display)", color: CHARCOAL }}>Material en los proyectos</div>
+        <div style={{ fontSize: 12.5, color: "#6E6862", marginTop: 4 }}>Tocá un proyecto para ver cuánto tiene, lo que le llegó esta semana y cuándo se queda sin material.</div>
       </div>
       <span role="button" title="Volver a leer de la nube" className="gt-circulo" onClick={S.cargar} style={{ width: 36, height: 36, fontSize: 15 }}>↻</span>
       {puedeEditar && <Btn onClick={() => setNuevo(true)}>+ Nueva programación</Btn>}
@@ -201,22 +209,156 @@ export function PlanificacionVista({ user, proyectos = [], puedeEditar, isMobile
     {S.error && <div style={{ color: C_ROJO.color, fontSize: 13 }}>{S.error}</div>}
     {S.cargando ? <div style={{ fontSize: 13, color: "#8A847D" }}>Cargando…</div>
       : Object.keys(porProy).length === 0 ? <div className="gt-vidrio" style={{ padding: "36px 20px", textAlign: "center", color: "#8A847D", fontSize: 14 }}>Todavía no hay programaciones.{puedeEditar ? " Tocá + Nueva programación y empezá con el proyecto que más material necesita." : ""}</div>
-      : Object.entries(porProy).sort(([a], [b]) => a.localeCompare(b, "es")).map(([short, lista]) => { const v = lista[0]; return <div key={short} className="gt-vidrio" style={{ padding: isMobile ? 14 : 16, display: "flex", flexDirection: "column", gap: 10 }}>
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 10, flexWrap: "wrap" }}>
-          <div style={{ flex: 1, minWidth: 200 }}>
-            <div style={{ font: "800 15.5px/1.2 var(--display)", color: CHARCOAL }}>{short}</div>
-            {nombreDe(proyectos, short) && <div style={{ fontSize: 11.5, color: "#8A847D", marginTop: 2 }}>{nombreDe(proyectos, short)}</div>}
+      : Object.entries(porProy).sort(([a], [b]) => a.localeCompare(b, "es")).map(([short, lista]) => { const v = lista[0]; const filas = (cobDe[short]?.filas || []).filter(f => f.matId); return <div key={short} role="button" tabIndex={0} onClick={() => setAbierto(short)} onKeyDown={e => { if (e.key === "Enter") setAbierto(short); }} className="gt-vidrio gt-vidrio-hover" style={{ padding: isMobile ? 14 : 16, display: "flex", flexDirection: "column", gap: 10, cursor: "pointer" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ font: "800 16px/1.2 var(--display)", color: CHARCOAL }}>{short}</div>
+            <div style={{ fontSize: 11.5, color: "#8A847D", marginTop: 2 }}>{nombreDe(proyectos, short) ? `${nombreDe(proyectos, short)} · ` : ""}{tituloProg(v)}</div>
           </div>
-          {puedeEditar && <Btn small variant="ghost" onClick={() => crear(short, v)}>Nueva versión (No. {siguienteNumero(S.progs, short)})</Btn>}
+          <span style={{ fontSize: 20, color: "#B5AFA6" }}>›</span>
         </div>
-        <div role="button" tabIndex={0} onClick={() => setEditando(v)} onKeyDown={e => { if (e.key === "Enter") setEditando(v); }} className="gt-vidrio-hover" style={{ borderRadius: 14, background: "rgba(232,118,45,.06)", padding: "10px 12px", cursor: "pointer", display: "flex", flexDirection: "column", gap: 6 }}>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}><Chip c={C_NARANJA}>{tituloProg(v)} · vigente</Chip><span style={{ fontSize: 12.5, color: "#6E6862" }}>{rangoProg(v)}</span><span style={{ marginLeft: "auto", fontSize: 11.5, color: "#8A847D" }}>{v.updatedBy || v.creadaPor}</span></div>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{(v.materiales || []).map(m => <span key={m.id} style={{ fontSize: 12.5, color: CHARCOAL }}><b>{fmtN(totalMaterial(v, m.id))}</b> {m.unidad} {m.nombre}<span style={{ color: "#C2BCB3" }}> · </span></span>)}</div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          {filas.map(f => { const sq = seQuedaSin(f, hoy); return <div key={f.key} style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0,1fr) auto" : "minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr)", gap: isMobile ? 4 : 12, alignItems: "baseline", padding: "8px 12px", borderRadius: 12, background: "rgba(44,42,40,.035)" }}>
+            <span style={{ fontSize: 13.5, fontWeight: 700, color: CHARCOAL, minWidth: 0 }}>{f.nombre}</span>
+            <span style={{ fontSize: 13, color: "#6E6862", textAlign: isMobile ? "right" : "left" }}>{f.enInventario ? <><b style={{ fontFamily: "var(--mono)", color: CHARCOAL }}>{fmtN(f.stock)}</b> {f.unidad} en el proyecto</> : "no está en GeoInventory"}</span>
+            <span style={{ gridColumn: isMobile ? "1 / -1" : undefined, fontSize: 12.5, fontWeight: 700, color: sq.color }}>{sq.corto}</span>
+          </div>; })}
         </div>
-        {lista.length > 1 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}><span style={{ fontSize: 11.5, color: "#8A847D" }}>Anteriores:</span>{lista.slice(1).map(p => <button key={p.id} type="button" onClick={() => setEditando(p)} style={{ border: "none", background: "rgba(44,42,40,.05)", borderRadius: 999, padding: "4px 10px", fontSize: 11.5, fontWeight: 700, color: "#6E6862", cursor: "pointer", fontFamily: "inherit" }}>No. {p.numero}</button>)}</div>}
       </div>; })}
     {nuevo && <Modal title="Nueva programación" onClose={() => setNuevo(false)}>
       <ElegirProyecto opciones={opcionesProy} activos={activos} onElegir={(s) => crear(s, programacionVigente(S.progs, s))} onClose={() => setNuevo(false)} />
+    </Modal>}
+  </div>;
+}
+
+// ═══════════════════════ TABLERO DEL PROYECTO (2-dic-2026) ═══════════════════════
+// Gerson: "quiero ver cuánto stock hay en el proyecto, cuánto se ha mandado la
+// semana actual, cuándo se queda sin cemento y un botón para registrar el día;
+// este tipo de calendario no me gusta". Una tarjeta por material con 4 cifras,
+// lo que hay que hacer (mandar / comprar) y los últimos 7 días en una lista.
+const cuando = (f, hoy) => !f ? "" : f === hoy ? "hoy" : f === sumarDias(hoy, 1) ? "mañana" : `${diaCorto(f).toLowerCase()} ${+f.slice(8)}`;
+const cuandoTitulo = (f, hoy) => { const t = cuando(f, hoy); return t.charAt(0).toUpperCase() + t.slice(1); };
+/** "Se queda sin…": cuándo deja de alcanzar lo que hay EN EL PROYECTO, y hasta cuándo con el almacén. */
+const seQuedaSin = (f, hoy) => {
+  const gris = "#8A847D";
+  if (!f || !f.enInventario) return { grande: "—", corto: "Sin dato: no está en GeoInventory", sub: "", color: gris, fondo: null };
+  const o = f.obra || {};
+  if (o.semaforo === "sin_programa") return { grande: "—", corto: "Sin programación de aquí en adelante", sub: "La programación no tiene días que vengan.", color: gris, fondo: null };
+  const ultimo = Object.keys(f.porDia || {}).concat(Object.keys(f.dias || {})).sort().pop();
+  const conAlm = f.faltaDesde ? (f.faltaDesde <= hoy ? "Ni con el almacén alcanza para hoy." : `Con el almacén alcanza hasta el ${cuando(sumarDias(f.faltaDesde, -1), hoy)}.`)
+    : f.cubreTodo ? `Con el almacén cubre toda la programación${ultimo ? ` (hasta el ${cuando(ultimo, hoy)})` : ""}.` : "";
+  if (o.faltaDesde) {
+    const d = diasEntre(hoy, o.faltaDesde);
+    const c = d <= 0 ? C_ROJO : d <= 2 ? C_AMARILLO : C_VERDE;
+    return { grande: cuandoTitulo(o.faltaDesde, hoy), corto: `Se queda sin ${f.nombre} ${d <= 1 ? "" : "el "}${cuando(o.faltaDesde, hoy)}`, sub: conAlm, color: c.color, fondo: c.bg };
+  }
+  return { grande: "Cubierto", corto: `Cubierto${ultimo ? ` hasta el ${cuando(ultimo, hoy)}` : ""}`, sub: `Lo que hay en el proyecto alcanza para toda la programación${ultimo ? ` (hasta el ${cuando(ultimo, hoy)})` : ""}.`, color: C_VERDE.color, fondo: C_VERDE.bg };
+};
+
+function Cifra({ titulo, valor, unidad, sub, color, fondo, mono = true }) {
+  return <div style={{ padding: "12px 14px", borderRadius: 14, background: fondo || "rgba(44,42,40,.04)", display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+    <span style={{ fontSize: 10.5, fontWeight: 800, color: "#8A847D", textTransform: "uppercase", letterSpacing: ".05em" }}>{titulo}</span>
+    <span style={{ font: `800 ${mono ? 26 : 24}px/1.1 ${mono ? "var(--mono)" : "var(--display)"}`, color: color || CHARCOAL, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{valor}{unidad && <span style={{ font: "600 12.5px/1 var(--sans)", color: "#8A847D", marginLeft: 6 }}>{unidad}</span>}</span>
+    {sub && <span style={{ fontSize: 12, color: "#6E6862", lineHeight: 1.35 }}>{sub}</span>}
+  </div>;
+}
+
+function TarjetaMaterial({ m, f, sem, log, hoy, isMobile, cargandoMovs }) {
+  const sq = seQuedaSin(f, hoy);
+  const dias = f?.dias || {};
+  const fs = Object.keys(dias).sort();
+  const mandar = fs.filter(x => num(dias[x].delAlmacen) > 0);
+  const comprar = fs.filter(x => num(dias[x].falta) > 0);
+  const totalMandar = mandar.reduce((a, x) => a + num(dias[x].delAlmacen), 0), totalComprar = comprar.reduce((a, x) => a + num(dias[x].falta), 0);
+  const llegaron = sem.dias.filter(d => d.llego > 0);
+  const registrados = sem.dias.filter(d => d.registrado).length;
+  return <div className="gt-vidrio" style={{ padding: isMobile ? 14 : 18, display: "flex", flexDirection: "column", gap: 12 }}>
+    <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+      <span style={{ font: "800 17px/1.2 var(--display)", color: CHARCOAL }}>{m.nombre}</span>
+      <span style={{ fontSize: 12.5, color: "#8A847D" }}>{m.unidad}</span>
+      {num(m.usoDiario) > 0 && <span style={{ marginLeft: "auto", fontSize: 12, color: "#6E6862" }}>Se planifica con <b style={{ fontFamily: "var(--mono)", color: CHARCOAL }}>{fmtN(m.usoDiario)}</b> por día</span>}
+    </div>
+    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4, minmax(0,1fr))", gap: 10 }}>
+      <Cifra titulo="En el proyecto" valor={f?.enInventario ? fmtN(f.stock) : "—"} unidad={f?.enInventario ? m.unidad : ""} sub={f?.enInventario ? `En el almacén: ${fmtN(f.almacen?.total)}` : "No está en GeoInventory"} />
+      <Cifra titulo="Llegó esta semana" valor={fmtN(sem.llego)} unidad={m.unidad} sub={cargandoMovs ? "Leyendo los envíos…" : llegaron.length ? llegaron.map(d => `${cuando(d.fecha, hoy)} ${fmtN(d.llego)}`).join(" · ") : "Nada todavía"} />
+      <Cifra titulo="Se usó esta semana" valor={fmtN(sem.usado)} unidad={m.unidad} sub={registrados ? `Según ${registrados} ${registrados === 1 ? "día registrado" : "días registrados"}` : "Sin días registrados esta semana"} />
+      <Cifra titulo={`Se queda sin ${m.nombre}`} valor={sq.grande} mono={false} color={sq.color} fondo={sq.fondo} sub={sq.sub} />
+    </div>
+    {(mandar.length > 0 || comprar.length > 0) && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      {mandar.length > 0 && <span style={{ padding: "8px 12px", borderRadius: 12, background: COB_DIA.almacen.bg, color: COB_DIA.almacen.color, fontSize: 13, fontWeight: 700 }}>
+        Mandar del almacén: {fmtN(dias[mandar[0]].delAlmacen)} para {mandar[0] === hoy ? "hoy" : `el ${cuando(mandar[0], hoy)}`}{mandar.length > 1 ? ` · ${fmtN(totalMandar)} en total hasta el ${cuando(mandar[mandar.length - 1], hoy)}` : ""}
+      </span>}
+      {comprar.length > 0 && <span style={{ padding: "8px 12px", borderRadius: 12, background: COB_DIA.falta.bg, color: COB_DIA.falta.color, fontSize: 13, fontWeight: 700 }}>
+        Comprar: {fmtN(totalComprar)} · lo primero para {comprar[0] === hoy ? "hoy" : `el ${cuando(comprar[0], hoy)}`}
+      </span>}
+    </div>}
+    <div>
+      <div style={{ fontSize: 10.5, fontWeight: 800, color: "#8A847D", textTransform: "uppercase", letterSpacing: ".05em", marginBottom: 6 }}>Últimos 7 días</div>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) repeat(3, minmax(56px, 90px))", fontSize: 13 }}>
+        {["Día", "Llegó", "Se usó", "Quedó"].map((h, i) => <span key={h} style={{ padding: "4px 8px", fontSize: 11, fontWeight: 700, color: "#8A847D", textAlign: i ? "right" : "left", borderBottom: "1px solid rgba(44,42,40,.08)" }}>{h}</span>)}
+        {[...log.dias].reverse().map(d => { const esHoy = d.fecha === hoy; const tenue = !d.registrado; const cel = { padding: "6px 8px", textAlign: "right", fontFamily: "var(--mono)", fontWeight: 700, borderBottom: "1px solid rgba(44,42,40,.05)", color: tenue ? "#B5AFA6" : CHARCOAL }; return <Fragment key={d.fecha}>
+          <span style={{ padding: "6px 8px", borderBottom: "1px solid rgba(44,42,40,.05)", fontWeight: esHoy ? 800 : 600, color: esHoy ? ORANGE_DARK : CHARCOAL }}>{cuandoTitulo(d.fecha, hoy)}{d.fecha !== hoy && d.fecha !== sumarDias(hoy, 1) ? ` ${fechaCorta(d.fecha).split(" ")[1]}` : ""}{tenue && <span style={{ fontWeight: 500, color: "#A9A39B", fontSize: 11.5 }}> · {esHoy ? "falta registrar" : "sin registro"}</span>}</span>
+          <span style={{ ...cel, color: d.llego > 0 ? (tenue ? "#6E6862" : CHARCOAL) : cel.color }}>{d.llego > 0 ? fmtN(d.llego) : "—"}</span>
+          <span style={cel}>{d.usado != null ? fmtN(d.usado) : "—"}</span>
+          <span style={cel}>{d.quedo != null ? fmtN(d.quedo) : "—"}</span>
+        </Fragment>; })}
+      </div>
+    </div>
+  </div>;
+}
+
+function TableroProyecto({ short, lista, S, user, proyectos, puedeEditar, isMobile, receta, onVolver, onEditar, onNuevaVersion }) {
+  const hoy = hoyISO();
+  const prog = lista[0];
+  const lunes = lunesDe(hoy), desde7 = sumarDias(hoy, -6);
+  const inicio = desde7 < lunes ? desde7 : lunes;
+  const [movs, setMovs] = useState(null);
+  const [registrando, setRegistrando] = useState(false);
+  const [generando, setGenerando] = useState(false);
+  const [recarga, setRecarga] = useState(0);
+  useEffect(() => {
+    let vivo = true; setMovs(null);
+    Promise.all(mesesDesde(inicio, hoy).map(k => store.getCloud(k).catch(() => []))).then(r => { if (vivo) setMovs(r.flatMap(x => Array.isArray(x) ? x : [])); });
+    return () => { vivo = false; };
+  }, [inicio, hoy, recarga]);
+  const cob = useMemo(() => coberturaProyecto({ short, prog, items: S.items, hoy, cierres: S.cierres }), [short, prog, S.items, S.cierres, hoy]);
+  const filaDe = (m) => cob.filas.find(f => f.matId === m.id);
+  const entradasDe = (f) => movs && f?.items?.length ? (fecha) => f.items.reduce((a, it) => a + movimientosProyecto(movs, it.id, short).entradasDel(fecha), 0) : null;
+  const registradoHoy = !!cierreDe(S.cierres, short, hoy);
+  const nombre = nombreDe(proyectos, short);
+  const refrescar = () => { S.cargar(); setRecarga(x => x + 1); };
+  const pdf = async () => {
+    setGenerando(true);
+    const pendienteDe = (matId) => Object.entries(prog.dias || {}).filter(([f]) => f >= hoy).reduce((a, [, d]) => a + num(d?.[matId]), 0);
+    try { await pdfSuministro({ hoy, proyectos: [{ short, nombre, prog, filas: cob.filas.map(f => ({ ...f, receta: f.matId ? recetaDeMaterial(receta, short, prog.materiales.find(m => m.id === f.matId), pendienteDe(f.matId)) : null })) }] }); }
+    catch (e) { console.error(e); alert("No se pudo armar el PDF: " + (e?.message || e)); }
+    finally { setGenerando(false); }
+  };
+  return <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <div className="gt-vidrio" style={{ padding: isMobile ? 12 : 16, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <button type="button" className="gt-circulo" onClick={onVolver} aria-label="Volver a los proyectos" style={{ width: 36, height: 36, fontSize: 15 }}>←</button>
+      <div style={{ flex: 1, minWidth: 200 }}>
+        <div style={{ font: "800 19px/1.2 var(--display)", color: CHARCOAL }}>{short}</div>
+        <div style={{ fontSize: 12, color: "#8A847D", marginTop: 3 }}>{nombre ? `${nombre} · ` : ""}Hoy {diaCorto(hoy).toLowerCase()} {fechaCorta(hoy)} · {registradoHoy ? <b style={{ color: C_VERDE.color }}>día registrado</b> : <b style={{ color: ORANGE_DARK }}>falta registrar el día</b>}</div>
+      </div>
+      <span role="button" title="Volver a leer de la nube" className="gt-circulo" onClick={refrescar} style={{ width: 36, height: 36, fontSize: 15 }}>↻</span>
+      {puedeEditar && <Btn onClick={() => setRegistrando(true)}>Registrar el día</Btn>}
+      <Btn variant="ghost" onClick={() => onEditar(prog)}>{puedeEditar ? "Editar programación" : "Ver programación"}</Btn>
+      <Btn variant="ghost" disabled={generando} onClick={pdf}>{generando ? "Armando PDF…" : "PDF"}</Btn>
+    </div>
+    {S.error && <div style={{ color: C_ROJO.color, fontSize: 13 }}>{S.error}</div>}
+    {(prog.materiales || []).length === 0 ? <div className="gt-vidrio" style={{ padding: "30px 20px", textAlign: "center", color: "#8A847D", fontSize: 13.5 }}>Esta programación no tiene materiales todavía. Tocá Editar programación para agregarlos.</div>
+      : prog.materiales.map(m => { const f = filaDe(m); const ent = entradasDe(f);
+        return <TarjetaMaterial key={m.id} m={m} f={f} hoy={hoy} isMobile={isMobile} cargandoMovs={!movs}
+          sem={semanaMaterial({ cierres: S.cierres, short, matId: m.id, desde: lunes, hasta: hoy, entradasDel: ent })}
+          log={semanaMaterial({ cierres: S.cierres, short, matId: m.id, desde: desde7, hasta: hoy, entradasDel: ent })} />; })}
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 12, color: "#8A847D" }}>
+      <span>{tituloProg(prog)} · {rangoProg(prog)} · {prog.updatedBy || prog.creadaPor}</span>
+      {lista.length > 1 && <><span>· Anteriores:</span>{lista.slice(1).map(p => <button key={p.id} type="button" onClick={() => onEditar(p)} style={{ border: "none", background: "rgba(44,42,40,.05)", borderRadius: 999, padding: "4px 10px", fontSize: 11.5, fontWeight: 700, color: "#6E6862", cursor: "pointer", fontFamily: "inherit" }}>No. {p.numero}</button>)}</>}
+      {puedeEditar && <button type="button" onClick={onNuevaVersion} style={{ marginLeft: "auto", border: "none", background: "none", color: "#A94E16", fontWeight: 700, fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}>Nueva versión (No. {siguienteNumero(S.progs, short)})</button>}
+    </div>
+    {registrando && <Modal title={`Registrar el día · ${short}`} onClose={() => setRegistrando(false)} wide fondoCierra={false}>
+      <RegistroDiaImpl prog={prog} S={S} user={user} fechaInicial={hoy} isMobile={isMobile} onClose={() => { setRegistrando(false); setRecarga(x => x + 1); }} />
     </Modal>}
   </div>;
 }

@@ -288,6 +288,23 @@ export const consumoDia = ({ antes, llego, quedo }) => {
   if (antes == null || quedo === "" || quedo == null) return null;
   return r2(num(antes) + num(llego) - num(quedo));
 };
+/**
+ * TABLERO DEL PROYECTO (2-dic-2026, Gerson: "quiero ver cuánto stock hay, cuánto
+ * se ha mandado la semana actual y cuándo se queda sin cemento"). Día por día de
+ * `desde` a `hasta` (inclusive) de UN material: lo que llegó (el registro del día
+ * manda; si ese día no se registró, lo que GeoInventory dice que entró:
+ * `entradasDel(fecha)`), lo que se usó y lo que quedó (solo con registro).
+ * → {dias: [{fecha, llego, usado, quedo, registrado}], llego, usado}
+ */
+export const semanaMaterial = ({ cierres, short, matId, desde, hasta, entradasDel = null }) => {
+  const dias = [];
+  for (let f = desde; f <= hasta; f = sumarDias(f, 1)) {
+    const r = cierreDe(cierres, short, f)?.materiales?.[matId] || null;
+    const llego = r ? num(r.llego) : entradasDel ? r2(num(entradasDel(f))) : 0;
+    dias.push({ fecha: f, llego, usado: r && r.consumo != null ? num(r.consumo) : null, quedo: r && r.quedo !== "" && r.quedo != null ? num(r.quedo) : null, registrado: !!r });
+  }
+  return { dias, llego: r2(dias.reduce((a, d) => a + d.llego, 0)), usado: r2(dias.reduce((a, d) => a + num(d.usado), 0)) };
+};
 /** ¿Llegó lo programado? cumplido · parcial · no_llego · extra (llegó sin estar programado) · null. */
 export const cumplimientoDia = (programado, llego) => {
   const p = num(programado), l = num(llego);
