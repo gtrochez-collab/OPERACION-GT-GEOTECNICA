@@ -1351,6 +1351,12 @@ function PurchaseFormImpl({ purchase, co, userName, setModal, getProject, allPro
   // 1.15. Se puede desmarcar (exentas). Las solicitudes viejas no lo traen.
   const factorIsv = (p) => lineasLibres && (p.sumarIsv ?? !purchase) ? FACTOR_IMP : 1;
   const sumarIsv = factorIsv(f) > 1;
+  // RETENCIÓN DE ISR 10 % (2-dic-2026, Yaquelin: "en el caso de la retención de
+  // ISR no se descuenta automáticamente"): solo El Salvador, sobre el SUBTOTAL
+  // (sin IVA). El monto total (lo que se paga) = subtotal + IVA − retención.
+  const RET_ISR = 0.10;
+  const retencionIsr = esSV && !!f.retencionIsr;
+  const totalDe = (p, suma) => r2(suma * factorIsv(p) - (esSV && p.retencionIsr ? suma * RET_ISR : 0));
   const [leyendo, setLeyendo] = useState(false);
   const [lectura, setLectura] = useState(null);
   const conContenido = (l) => String(l.nombre || "").trim() || num(l.monto) > 0 || num(l.cantidad) > 0;
@@ -1360,16 +1366,20 @@ function PurchaseFormImpl({ purchase, co, userName, setModal, getProject, allPro
   // mano (si el total era la suma, sigue siendo la suma). Si Fernando escribió
   // otro total (ISV o flete al final), se respeta y la diferencia se reparte.
   const setLineasM = (ls) => setF(p => {
-    const fx = factorIsv(p);
-    const viejo = r2(r2((Array.isArray(p.lineas) ? p.lineas : []).filter(conContenido).reduce((a, l) => a + num(l.monto), 0)) * fx);
-    const nuevo = r2(r2(ls.filter(conContenido).reduce((a, l) => a + num(l.monto), 0)) * fx);
+    const viejo = totalDe(p, r2((Array.isArray(p.lineas) ? p.lineas : []).filter(conContenido).reduce((a, l) => a + num(l.monto), 0)));
+    const nuevo = totalDe(p, r2(ls.filter(conContenido).reduce((a, l) => a + num(l.monto), 0)));
     const seguia = !p.amount || Math.abs(num(p.amount) - viejo) < 0.005;
     return { ...p, lineas: ls, amount: seguia && nuevo > 0 ? String(nuevo) : p.amount };
   });
   const toggleIsv = (v) => setF(p => {
     const suma = r2((Array.isArray(p.lineas) ? p.lineas : []).filter(conContenido).reduce((a, l) => a + num(l.monto), 0));
-    const seguia = !p.amount || Math.abs(num(p.amount) - r2(suma * factorIsv(p))) < 0.005;
-    return { ...p, sumarIsv: v, amount: seguia && suma > 0 ? String(r2(suma * (v ? FACTOR_IMP : 1))) : p.amount };
+    const seguia = !p.amount || Math.abs(num(p.amount) - totalDe(p, suma)) < 0.005;
+    return { ...p, sumarIsv: v, amount: seguia && suma > 0 ? String(totalDe({ ...p, sumarIsv: v }, suma)) : p.amount };
+  });
+  const toggleRetIsr = (v) => setF(p => {
+    const suma = r2((Array.isArray(p.lineas) ? p.lineas : []).filter(conContenido).reduce((a, l) => a + num(l.monto), 0));
+    const seguia = !p.amount || Math.abs(num(p.amount) - totalDe(p, suma)) < 0.005;
+    return { ...p, retencionIsr: v, amount: seguia && suma > 0 ? String(totalDe({ ...p, retencionIsr: v }, suma)) : p.amount };
   });
   // ── LEER LA COTIZACIÓN (PDF con texto) → líneas, N°, proveedor, total ──
   const esPdf = (fd) => !!fd && /pdf/i.test(`${fd.type || ""} ${fd.name || ""}`);
@@ -1555,6 +1565,7 @@ function PurchaseFormImpl({ purchase, co, userName, setModal, getProject, allPro
         detalleExtra: extra,
         ...(esMaqForm ? { categoriaMaq: categoriaMaqDe(f) } : {}),
         sumarIsv,
+        ...(esSV ? { retencionIsr, retencionIsrMonto: retencionIsr ? r2(sumaM * RET_ISR) : 0 } : {}),
       };
     }
     if (modoItems) {
@@ -1869,13 +1880,18 @@ function PurchaseFormImpl({ purchase, co, userName, setModal, getProject, allPro
                 <button type="button" onClick={() => setLineasM([...lineasM, { id: uid(), cantidad: "", unidad: "", nombre: "", pu: "", monto: "" }])} style={{ background: "#fff", border: `1px dashed ${ORANGE}`, color: ORANGE_DARK, borderRadius: 999, padding: "7px 14px", fontSize: 12.5, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>+ Agregar línea</button>
                 {lineasMValidas.length > 0 && <div style={{ fontSize: 12.5, color: "#475569", textAlign: "right" }}>
                   Subtotal <b style={{ color: "#0f172a" }}>{fmtL(sumaM)}</b>
-                  {sumarIsv && <> · {IMP_TXT} <b style={{ color: "#0f172a" }}>{fmtL(r2(r2(sumaM * FACTOR_IMP) - sumaM))}</b> · Total <b style={{ color: "#0f172a" }}>{fmtL(r2(sumaM * FACTOR_IMP))}</b></>}
-                  {num(f.amount) > 0 && Math.abs(num(f.amount) - r2(sumaM * (sumarIsv ? FACTOR_IMP : 1))) >= 0.005 && <div style={{ color: "#A94E16", fontWeight: 700 }}>El monto total dice {fmtL(f.amount)} (la diferencia se reparte entre las líneas)</div>}
+                  {sumarIsv && <> · {IMP_TXT} <b style={{ color: "#0f172a" }}>{fmtL(r2(r2(sumaM * FACTOR_IMP) - sumaM))}</b></>}
+                  {retencionIsr && <> · Retención ISR 10 % <b style={{ color: "#B03024" }}>− {fmtL(r2(sumaM * RET_ISR))}</b></>}
+                  {(sumarIsv || retencionIsr) && <> · Total a pagar <b style={{ color: "#0f172a" }}>{fmtL(totalDe(f, sumaM))}</b></>}
+                  {num(f.amount) > 0 && Math.abs(num(f.amount) - totalDe(f, sumaM)) >= 0.005 && <div style={{ color: "#A94E16", fontWeight: 700 }}>El monto total dice {fmtL(f.amount)} (la diferencia se reparte entre las líneas)</div>}
                 </div>}
               </div>
               <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "#475569", cursor: "pointer", alignSelf: "flex-start" }}>
                 <input type="checkbox" checked={sumarIsv} onChange={e => toggleIsv(e.target.checked)} /> Sumar {IMP_TXT} al total (desmarcá solo si la compra es exenta)
               </label>
+              {esSV && <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: "#475569", cursor: "pointer", alignSelf: "flex-start" }}>
+                <input type="checkbox" checked={retencionIsr} onChange={e => toggleRetIsr(e.target.checked)} /> Retención de ISR 10 % (se descuenta del subtotal; marcala si la cotización la trae)
+              </label>}
             </div>
             <Textarea label="Detalle adicional (opcional)" value={extraForm || ""} onChange={e => u("detalleExtra", e.target.value)} placeholder={esMaqForm ? "Para qué máquina, horómetro, garantía, algo que la cotización diga distinto…" : "Para qué es, marca, medida exacta, algo que la cotización diga distinto…"} />
           </div>
