@@ -12,6 +12,7 @@ import { USERS } from "./users.js";
 import { opcionesPartidas, disponibleDePartida, movimientosDeProyecto, hnlToUsd, num, TASA_DEFAULT, repartirLineas, UNIDADES, textoVarilla } from "./geocost-calc.js";
 import { LineasPresupuesto, evaluarLineas, errorLineas, lineasParaGuardar, descripcionDeLineas, lineasIniciales } from "./lineas-presupuesto.jsx";
 import { fmtUSD } from "./geocost-ui.jsx";
+import { useMaquinaria, MaquinasVista, MiMaquina, MantenimientosMaq } from "./maquinaria.jsx";
 // Visor de archivos en la app (10-sep-2026): las fichas se abrían con window.open
 // DESPUÉS del await y el navegador bloqueaba el popup (caso Arturo).
 import { VisorArchivo } from "./visor-archivo.jsx";
@@ -3246,6 +3247,8 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
   const [providers, setProviders] = useState([]);
   // Catálogo de máquinas (solo GeoMachinery): mq-machines, CRUD en la pestaña Máquinas.
   const [machines, setMachines] = useState([]);
+  // Máquinas como la Flota + horómetro + mantenimientos (3-dic-2026, maquinaria.jsx).
+  const MQ = useMaquinaria(esMaq, setMachines);
   const [despachos, _setDespachosRaw] = useState([]); // shared con LogisticsModule — para saber si una compra ya tiene orden de recogida
   const setDespachos = (v) => { lastLocalMutAtRef.current = Date.now(); _setDespachosRaw(v); };
   const [loaded, setLoaded] = useState(false);
@@ -9350,7 +9353,7 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
     { id: "projects", label: "Proyectos" },
     // GeoMachinery (28-sep-2026): sus dos pestañas propias — el catálogo de
     // máquinas y los costos por máquina (reporte ejecutivo).
-    ...(esMaq ? [{ id: "machines", label: "Máquinas" }, { id: "costos", label: "Costos" }] : []),
+    ...(esMaq ? [{ id: "machines", label: "Máquinas" }, { id: "mimaq", label: "Mi máquina" }, { id: "mantmaq", label: "Mantenimientos" }, { id: "costos", label: "Costos" }] : []),
     { id: "ana", label: "Por coordinar" },
     { id: "entregas", label: "Entregas de proveedor" },
     // Accounting (28-sep-2026): Por cerrar contable + Cerradas en una sola
@@ -9380,6 +9383,7 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
         if (n.id === "dashboard") return canSeeDashboard;
         if (["prioridades", "cxp", "calendario"].includes(n.id)) return canSeePri;
         if (n.id === "costos") return canSeeCostosMaq;
+        if (n.id === "mimaq") return canManageMachines;
         return true;
       });
   const roleLabel = isAdmin ? "Operaciones"
@@ -9493,7 +9497,9 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
           : sec === "accounting" ? renderAccounting()
           : sec === "conta" ? renderConta()
           : sec === "cerradas" ? renderCerradas()
-          : sec === "machines" && esMaq ? renderMachines()
+          : sec === "machines" && esMaq ? <MaquinasVista machines={machines} MQ={MQ} compras={cp} canEdit={canManageMachines} isAdmin={isAdmin} isMobile={isMobile} user={{ username: userKey, nombre: userName }} onNueva={() => setModal({ t: "machine-new" })} onEliminar={deleteMachine} />
+          : sec === "mimaq" && esMaq && canManageMachines ? <MiMaquina machines={machines} MQ={MQ} user={{ username: userKey, nombre: userName }} isMobile={isMobile} onVerFicha={(id) => { MQ.setFichaTab("horo"); MQ.setFichaId(id); setSec("machines"); }} />
+          : sec === "mantmaq" && esMaq ? <MantenimientosMaq machines={machines} MQ={MQ} canEdit={canManageMachines} isAdmin={isAdmin} isMobile={isMobile} user={{ username: userKey, nombre: userName }} onVerFicha={(id, tab = "mant") => { MQ.setFichaTab(tab); MQ.setFichaId(id); setSec("machines"); }} />
           : sec === "costos" && canSeeCostosMaq ? renderCostosMaq()
           : renderList()
       }</div>
