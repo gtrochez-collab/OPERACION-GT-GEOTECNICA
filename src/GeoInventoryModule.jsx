@@ -88,10 +88,11 @@ const datosFilaMov = (m, ubicaciones = []) => {
   if (m.dePlanificacion) chips.push({ c: C_NARANJA, t: `Planificación${m.paraFecha ? ` · para el ${fmtFechaCorta(m.paraFecha)}` : ""}` });
   else if (m.paraFecha) chips.push({ c: C_GRIS, t: `para el ${fmtFechaCorta(m.paraFecha)}` });
   if (m.envioParcial) chips.push({ c: C_AMARILLO, t: `Parcial · ${fmtN(q)} de ${fmtN(m.envioParcial.pedido)}${m.envioParcial.motivo && m.envioParcial.motivo !== "Otro" ? ` · ${m.envioParcial.motivo}` : ""}` });
+  if (m.envioExtra) chips.push({ c: C_AZUL, t: `Más de lo pedido · ${fmtN(q)} de ${fmtN(m.envioExtra.pedido)}${m.envioExtra.motivo && m.envioExtra.motivo !== "Otro" ? ` · ${m.envioExtra.motivo}` : ""}` });
   if (m.deRegistroDia) chips.push({ c: C_AZUL, t: "Registro del día" });
   if (m.deCompromiso) chips.push({ c: C_GRIS, t: `${fmtN(m.deCompromiso)} eran del compromiso` });
   // El motivo automático de la planificación repite los chips: se muestra solo el comentario.
-  const nota = m.envioParcial ? (m.envioParcial.comentario || "") : (m.dePlanificacion && /^Planificaci/i.test(m.motivo || "")) ? "" : (m.motivo || "");
+  const nota = m.envioParcial ? (m.envioParcial.comentario || "") : m.envioExtra ? (m.envioExtra.comentario || "") : (m.dePlanificacion && /^Planificaci/i.test(m.motivo || "")) ? "" : (m.motivo || "");
   return { valor, ruta, chips, nota, tono: TONO_MOV[m.accion] || C_GRIS };
 };
 function FilaMov({ m, ubicaciones, unidad, sinNombre, conFecha, onClick, isMobile }) {

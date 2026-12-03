@@ -856,13 +856,18 @@ export const MOTIVOS_PARCIAL = ["No cabe en el proyecto", "El camión no aguanta
  *  (el registro del día siguiente la cuenta como lo que llegó ese día).
  *  1-dic-2026 (Óscar): puede mandar PARCIAL con motivo; lo que falta sigue
  *  saliendo como envío pendiente (la cobertura lo vuelve a pedir solo). */
+/** Motivos rápidos cuando se manda MÁS de lo pedido (2-dic-2026, Óscar: pedían 15 y mandó 50). */
+export const MOTIVOS_EXTRA = ["Lo pidió el proyecto", "El camión iba con más", "Para adelantar los días que siguen", "Otro"];
 export async function darSalidaEnvio(x, user, { cantidad, motivo = "", comentario = "" } = {}) {
   const q = num(String(cantidad ?? x.cantidad).replace(",", "."));
   if (!(q > 0)) { alert("La cantidad debe ser mayor que 0."); return false; }
   const parcial = q < num(x.cantidad) - 1e-9;
-  if (parcial && !motivo) { alert("Elegí por qué se manda parcial."); return false; }
-  if (parcial && motivo === "Otro" && String(comentario).trim().length < 3) { alert("Escribí por qué se manda parcial."); return false; }
-  const nota = parcial ? ` · Parcial (${fmtN(q)} de ${fmtN(x.cantidad)}): ${motivo === "Otro" ? "" : motivo}${String(comentario).trim() ? `${motivo === "Otro" ? "" : " — "}${String(comentario).trim()}` : ""}` : "";
+  const extra = q > num(x.cantidad) + 1e-9;
+  const que = extra ? "se manda más de lo pedido" : "se manda parcial";
+  if ((parcial || extra) && !motivo) { alert(`Elegí por qué ${que}.`); return false; }
+  if ((parcial || extra) && motivo === "Otro" && String(comentario).trim().length < 3) { alert(`Escribí por qué ${que}.`); return false; }
+  const resto = `${motivo === "Otro" ? "" : motivo}${String(comentario).trim() ? `${motivo === "Otro" ? "" : " — "}${String(comentario).trim()}` : ""}`;
+  const nota = parcial ? ` · Parcial (${fmtN(q)} de ${fmtN(x.cantidad)}): ${resto}` : extra ? ` · Más de lo pedido (${fmtN(q)} de ${fmtN(x.cantidad)}): ${resto}` : "";
   try {
     const arr = await store.getCloud("inv-items"); if (!Array.isArray(arr)) throw new Error("sin nube");
     const it = arr.find(i => i.id === x.itemId); const at = new Date().toISOString();
@@ -873,7 +878,7 @@ export async function darSalidaEnvio(x, user, { cantidad, motivo = "", comentari
     const back = await store.getCloud("inv-items");
     if (!(Array.isArray(back) && back.some(i => i.id === it.id && i.updatedAt === at))) throw new Error("La nube no confirmó el guardado.");
     const k = keyMovimientos(at); const c = await store.getCloud(k);
-    await store.set(k, [...(Array.isArray(c) ? c : []), { ...r.mov, paraFecha: x.fecha, dePlanificacion: true, ...(parcial ? { envioParcial: { pedido: num(x.cantidad), motivo, comentario: String(comentario).trim() } } : {}) }]);
+    await store.set(k, [...(Array.isArray(c) ? c : []), { ...r.mov, paraFecha: x.fecha, dePlanificacion: true, ...(parcial ? { envioParcial: { pedido: num(x.cantidad), motivo, comentario: String(comentario).trim() } } : {}), ...(extra ? { envioExtra: { pedido: num(x.cantidad), motivo, comentario: String(comentario).trim() } } : {}) }]);
     return true;
   } catch (e) { alert(`No se pudo dar la salida: ${e?.message || e}. Probá otra vez.`); return false; }
 }
@@ -886,29 +891,31 @@ export function FilaEnvio({ x, puedeDar, dando, onDar }) {
   const ya = x.yaSalieron || [];
   const pill = (on) => ({ padding: "6px 11px", borderRadius: 999, fontSize: 12.5, fontWeight: 700, cursor: "pointer", border: on ? `1.5px solid ${C_NARANJA.color}` : "1px solid rgba(44,42,40,.14)", background: on ? "#fff" : "rgba(255,255,255,.6)", color: on ? C_NARANJA.color : "#5B5650", fontFamily: "inherit" });
   const qP = num(String(parcial?.cantidad || "").replace(",", "."));
-  const okParcial = parcial && qP > 0 && qP < num(x.cantidad) && parcial.motivo && (parcial.motivo !== "Otro" || parcial.comentario.trim().length >= 3);
+  const masQue = qP > num(x.cantidad) + 1e-9, menosQue = qP > 0 && qP < num(x.cantidad) - 1e-9;
+  const motivos = masQue ? MOTIVOS_EXTRA : MOTIVOS_PARCIAL;
+  const okParcial = parcial && (menosQue || masQue) && parcial.motivo && motivos.includes(parcial.motivo) && (parcial.motivo !== "Otro" || parcial.comentario.trim().length >= 3);
   return <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "10px 12px", borderRadius: 12, background: C_NARANJA.bg, boxShadow: `inset 3px 0 0 ${C_NARANJA.color}` }}>
     <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
       <span style={{ font: "800 22px/1 var(--mono)", color: C_NARANJA.color, minWidth: 60 }}>{fmtN(x.cantidad)}</span>
       <div style={{ flex: "1 1 200px", minWidth: 0 }}>
         <div style={{ fontWeight: 800, fontSize: 14.5, color: CHARCOAL }}>{ya.length ? "Falta mandar" : "Mandar"} {x.material} <span style={{ fontWeight: 500, color: "#8A847D" }}>({x.unidad})</span></div>
         <div style={{ fontSize: 12, color: "#6E6862" }}>Automático · planificación · <b style={{ color: x.fecha <= hoy ? "#B03024" : C_NARANJA.color }}>{x.fecha === hoy ? "para HOY" : `para el ${diaTxt(x.fecha)}`}</b>{x.comprar > 0 ? <span style={{ color: "#B03024" }}> · faltan {fmtN(x.comprar)} que hay que comprar</span> : ""}</div>
-        {ya.map(m => <div key={m.id} style={{ fontSize: 12, color: "#5B5650", marginTop: 3 }}>Ya salieron <b>{fmtN(m.cantidad)}</b>{m.byName ? ` · ${m.byName}` : ""}{m.envioParcial ? <> · parcial: <i>{[m.envioParcial.motivo !== "Otro" ? m.envioParcial.motivo : "", m.envioParcial.comentario].filter(Boolean).join(" — ")}</i></> : ""}</div>)}
+        {ya.map(m => <div key={m.id} style={{ fontSize: 12, color: "#5B5650", marginTop: 3 }}>Ya salieron <b>{fmtN(m.cantidad)}</b>{m.byName ? ` · ${m.byName}` : ""}{m.envioParcial ? <> · parcial: <i>{[m.envioParcial.motivo !== "Otro" ? m.envioParcial.motivo : "", m.envioParcial.comentario].filter(Boolean).join(" — ")}</i></> : ""}{m.envioExtra ? <> · más de lo pedido: <i>{[m.envioExtra.motivo !== "Otro" ? m.envioExtra.motivo : "", m.envioExtra.comentario].filter(Boolean).join(" — ")}</i></> : ""}</div>)}
       </div>
       {puedeDar && !parcial && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <Btn variant="ghost" onClick={() => setParcial({ cantidad: "", motivo: "", comentario: "" })} disabled={!!dando}>Mandar parcial</Btn>
+        <Btn variant="ghost" onClick={() => setParcial({ cantidad: "", motivo: "", comentario: "" })} disabled={!!dando}>Mandar otra cantidad</Btn>
         <Btn onClick={() => { if (confirm(`¿Salen del almacén las ${fmtN(x.cantidad)} ${x.unidad || ""} de ${x.material} hacia ${x.short}?`)) onDar({ cantidad: x.cantidad }); }} disabled={!!dando}>{guardando ? "Guardando…" : `Mandé las ${fmtN(x.cantidad)}`}</Btn>
       </div>}
     </div>
     {puedeDar && parcial && <div style={{ display: "flex", flexDirection: "column", gap: 9, padding: "10px 12px", borderRadius: 10, background: "rgba(255,255,255,.7)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <span style={{ fontSize: 13, fontWeight: 700, color: CHARCOAL }}>¿Cuántas mandás?</span>
-        <input autoFocus type="number" min="0" step="any" value={parcial.cantidad} onChange={e => setParcial({ ...parcial, cantidad: e.target.value })} placeholder={`menos de ${fmtN(x.cantidad)}`} style={{ width: 130, padding: "8px 10px", border: "1px solid rgba(44,42,40,.15)", borderRadius: 10, fontSize: 16, fontFamily: "inherit", textAlign: "right" }} />
-        <span style={{ fontSize: 12.5, color: "#6E6862" }}>{x.unidad} de {fmtN(x.cantidad)}{qP > 0 && qP < num(x.cantidad) ? ` · quedan ${fmtN(num(x.cantidad) - qP)} pendientes` : ""}</span>
+        <input autoFocus type="number" min="0" step="any" value={parcial.cantidad} onChange={e => setParcial({ ...parcial, cantidad: e.target.value })} placeholder={`pedidas ${fmtN(x.cantidad)}`} style={{ width: 130, padding: "8px 10px", border: "1px solid rgba(44,42,40,.15)", borderRadius: 10, fontSize: 16, fontFamily: "inherit", textAlign: "right" }} />
+        <span style={{ fontSize: 12.5, color: "#6E6862" }}>{x.unidad} de {fmtN(x.cantidad)}{menosQue ? ` · quedan ${fmtN(num(x.cantidad) - qP)} pendientes` : masQue ? ` · ${fmtN(qP - num(x.cantidad))} más de lo pedido` : ""}</span>
       </div>
-      {qP >= num(x.cantidad) && <div style={{ fontSize: 12, color: "#B03024" }}>Si mandás todas, usá "Mandé las {fmtN(x.cantidad)}".</div>}
-      <div style={{ fontSize: 13, fontWeight: 700, color: CHARCOAL }}>¿Por qué parcial?</div>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{MOTIVOS_PARCIAL.map(mo => <button key={mo} type="button" onClick={() => setParcial({ ...parcial, motivo: mo })} style={pill(parcial.motivo === mo)}>{mo}</button>)}</div>
+      {qP > 0 && !menosQue && !masQue && <div style={{ fontSize: 12, color: "#B03024" }}>Es lo mismo que se pidió: usá "Mandé las {fmtN(x.cantidad)}".</div>}
+      <div style={{ fontSize: 13, fontWeight: 700, color: CHARCOAL }}>{masQue ? "¿Por qué mandás más?" : "¿Por qué parcial?"}</div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{motivos.map(mo => <button key={mo} type="button" onClick={() => setParcial({ ...parcial, motivo: mo })} style={pill(parcial.motivo === mo)}>{mo}</button>)}</div>
       <input value={parcial.comentario} onChange={e => setParcial({ ...parcial, comentario: e.target.value })} placeholder={parcial.motivo === "Otro" ? "Explicá por qué (obligatorio)" : "Comentario (opcional) · ej. el resto sale mañana temprano"} style={{ padding: "8px 10px", border: "1px solid rgba(44,42,40,.15)", borderRadius: 10, fontSize: 16, fontFamily: "inherit" }} />
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
         <Btn variant="ghost" onClick={() => setParcial(null)} disabled={guardando}>Cancelar</Btn>
