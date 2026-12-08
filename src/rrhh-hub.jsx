@@ -222,16 +222,20 @@ export const ConstanciaVista = ({ doc }) => {
 // ═══════════════════════════════════════════════════════════════════════════
 // FORM — nueva solicitud (para mí o en nombre de otra persona)
 // ═══════════════════════════════════════════════════════════════════════════
-export function SolicitudFormImpl({ tipoInicial = "vacaciones", emps, yo, user, vacs, fotoDe, onGuardar, onClose, puedeIngresos = true }) {
+export function SolicitudFormImpl({ tipoInicial = "vacaciones", emps, jornaleros = [], yo, user, vacs, fotoDe, onGuardar, onClose, puedeIngresos = true }) {
   const isMobile = useIsMobile();
-  const [f, setF] = useState({ tipo: tipoInicial, paraMi: !!yo, empId: yo?.id || "", desde: "", hasta: "", fecha: "", hastaP: "", tipoPermiso: "Personal", porHoras: "", motivo: "", tipoConstancia: puedeIngresos ? "trabajo" : "laboral", dirigidaA: "", categoria: "pago", descripcion: "", confidencial: false, nota: "", adjuntos: [] });
+  const [f, setF] = useState({ tipo: tipoInicial, paraMi: !!yo, empId: yo?.id || "", desde: "", hasta: "", fecha: "", hastaP: "", tipoPermiso: "Personal", porHoras: "", motivo: "", tipoConstancia: puedeIngresos ? "trabajo" : "laboral", dirigidaA: "", categoria: "pago", descripcion: "", confidencial: false, nota: "", adjuntos: [], jornal: false });
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [subiendo, setSubiendo] = useState(false);
   const u = (k, v) => setF(p => ({ ...p, [k]: v }));
   const activos = useMemo(() => (emps || []).filter(e => e.status !== "inactive").sort((a, b) => String(a.fullName).localeCompare(String(b.fullName), "es")), [emps]);
-  const emp = activos.find(e => e.id === f.empId) || (emps || []).find(e => e.id === f.empId) || null;
-  const lista = q.trim().length >= 2 ? activos.filter(e => `${e.fullName} ${e.position || ""}`.toLowerCase().includes(q.toLowerCase())).slice(0, 7) : [];
+  // 8-dic-2026 (Gerson): en "Reportar un problema" también se puede elegir a un JORNAL (hr-jornaleros).
+  const jornalesActivos = useMemo(() => (jornaleros || []).filter(j => j && j.status !== "inactive").map(j => ({ id: j.id, fullName: j.fullName, position: j.position || "Jornal", company: j.company || "", proyecto: j.proyecto || "", jornal: true })), [jornaleros]);
+  const conJornales = f.tipo === "reporte";
+  const emp = f.jornal ? jornalesActivos.find(j => j.id === f.empId) || null : activos.find(e => e.id === f.empId) || (emps || []).find(e => e.id === f.empId) || null;
+  const qn = q.trim().toLowerCase();
+  const lista = qn.length >= 2 ? [...activos, ...(conJornales ? jornalesActivos : [])].filter(e => `${e.fullName} ${e.position || ""} ${e.proyecto || ""}`.toLowerCase().includes(qn)).slice(0, 8) : [];
   const dHab = f.tipo === "vacaciones" && f.desde && f.hasta ? diasHabiles(f.desde, f.hasta).length : 0;
   const dCal = f.tipo === "vacaciones" && f.desde && f.hasta ? diasCalendario(f.desde, f.hasta) : 0;
   const hoy = hoyISO();
@@ -249,15 +253,15 @@ export function SolicitudFormImpl({ tipoInicial = "vacaciones", emps, yo, user, 
   const dateIn = (k, v) => <input type="date" value={f[k]} onChange={e => u(k, e.target.value)} style={CTRL} />;
   return <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
     <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4, minmax(0,1fr))", gap: 6 }}>
-      {Object.entries(TIPOS).map(([k, t]) => { const on = f.tipo === k; return <button key={k} type="button" onClick={() => u("tipo", k)} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "12px 8px", borderRadius: 14, border: on ? "1px solid transparent" : "1px solid rgba(44,42,40,.1)", background: on ? ORANGE_DARK : "rgba(255,255,255,.7)", color: on ? "#fff" : CHARCOAL, cursor: "pointer", font: "700 12.5px/1.2 var(--sans)", textAlign: "center" }}><Ico d={TIPO_ICO[k]} size={22} />{t.corto}</button>; })}
+      {Object.entries(TIPOS).map(([k, t]) => { const on = f.tipo === k; return <button key={k} type="button" onClick={() => setF(p => p.jornal && k !== "reporte" ? { ...p, tipo: k, empId: "", jornal: false } : { ...p, tipo: k })} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "12px 8px", borderRadius: 14, border: on ? "1px solid transparent" : "1px solid rgba(44,42,40,.1)", background: on ? ORANGE_DARK : "rgba(255,255,255,.7)", color: on ? "#fff" : CHARCOAL, cursor: "pointer", font: "700 12.5px/1.2 var(--sans)", textAlign: "center" }}><Ico d={TIPO_ICO[k]} size={22} />{t.corto}</button>; })}
     </div>
     {caja("Para quién", <>
-      {yo && <div style={{ display: "flex", gap: 6 }}>{pill("Para mí", f.paraMi, () => setF(p => ({ ...p, paraMi: true, empId: yo.id })))}{pill("Para otra persona", !f.paraMi, () => setF(p => ({ ...p, paraMi: false, empId: "" })))}</div>}
+      {yo && <div style={{ display: "flex", gap: 6 }}>{pill("Para mí", f.paraMi, () => setF(p => ({ ...p, paraMi: true, empId: yo.id, jornal: false })))}{pill("Para otra persona", !f.paraMi, () => setF(p => ({ ...p, paraMi: false, empId: "", jornal: false })))}</div>}
       {(!yo || !f.paraMi) && (emp
-        ? <div style={{ display: "flex", alignItems: "center", gap: 10 }}><Avatar nombre={emp.fullName} dataUrl={fotoDe?.(emp)} size={36} radius={10} /><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 700, fontSize: 14 }}>{emp.fullName}</div><div style={{ fontSize: 12, color: "#6E6862" }}>{emp.position || ""}{emp.company ? ` · ${emp.company === "subterra" ? "Subterra" : "Geotecnica"}` : ""}</div></div>{btn("Cambiar", () => u("empId", ""), { chico: true })}</div>
+        ? <div style={{ display: "flex", alignItems: "center", gap: 10 }}><Avatar nombre={emp.fullName} dataUrl={fotoDe?.(emp)} size={36} radius={10} /><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 700, fontSize: 14 }}>{emp.fullName}</div><div style={{ fontSize: 12, color: "#6E6862" }}>{emp.jornal ? `Jornal${emp.proyecto ? ` · ${emp.proyecto}` : ""}` : <>{emp.position || ""}{emp.company ? ` · ${emp.company === "subterra" ? "Subterra" : "Geotecnica"}` : ""}</>}</div></div>{btn("Cambiar", () => setF(p => ({ ...p, empId: "", jornal: false })), { chico: true })}</div>
         : <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar colaborador por nombre…" style={CTRL} />
-          {lista.map(e => <button key={e.id} type="button" onClick={() => { u("empId", e.id); setQ(""); }} style={{ display: "flex", alignItems: "center", gap: 10, textAlign: "left", padding: "8px 10px", borderRadius: 12, border: "1px solid rgba(44,42,40,.08)", background: "rgba(255,255,255,.8)", cursor: "pointer", fontFamily: "inherit", minHeight: 46 }}><Avatar nombre={e.fullName} dataUrl={fotoDe?.(e)} size={30} radius={9} /><div><div style={{ fontWeight: 700, fontSize: 13.5, color: CHARCOAL }}>{e.fullName}</div><div style={{ fontSize: 11.5, color: "#6E6862" }}>{e.position || ""} · {e.company === "subterra" ? "Subterra" : "Geotecnica"}</div></div></button>)}
+          <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder={conJornales ? "Buscar colaborador o jornal por nombre…" : "Buscar colaborador por nombre…"} style={CTRL} />
+          {lista.map(e => <button key={e.id} type="button" onClick={() => { setF(p => ({ ...p, empId: e.id, jornal: !!e.jornal })); setQ(""); }} style={{ display: "flex", alignItems: "center", gap: 10, textAlign: "left", padding: "8px 10px", borderRadius: 12, border: "1px solid rgba(44,42,40,.08)", background: "rgba(255,255,255,.8)", cursor: "pointer", fontFamily: "inherit", minHeight: 46 }}><Avatar nombre={e.fullName} dataUrl={e.jornal ? null : fotoDe?.(e)} size={30} radius={9} /><div><div style={{ fontWeight: 700, fontSize: 13.5, color: CHARCOAL }}>{e.fullName}</div><div style={{ fontSize: 11.5, color: "#6E6862" }}>{e.jornal ? `Jornal${e.proyecto ? ` · ${e.proyecto}` : ""}` : `${e.position || ""} · ${e.company === "subterra" ? "Subterra" : "Geotecnica"}`}</div></div></button>)}
           {q.trim().length >= 2 && !lista.length && <div style={{ fontSize: 12, color: "#6E6862" }}>Nadie con ese nombre.</div>}
         </div>)}
       {yo && f.paraMi && <div style={{ display: "flex", alignItems: "center", gap: 10 }}><Avatar nombre={yo.fullName} dataUrl={fotoDe?.(yo)} size={36} radius={10} /><div><div style={{ fontWeight: 700, fontSize: 14 }}>{yo.fullName}</div><div style={{ fontSize: 12, color: "#6E6862" }}>{yo.position || ""}</div></div></div>}
@@ -304,7 +308,8 @@ export function SolicitudDetalleImpl({ sol, user, emps, fotoDe, onDecidir, onCan
   const [modo, setModo] = useState("");   // "" | "denegar" | "responder"
   const [busy, setBusy] = useState(false);
   const [visor, setVisor] = useState(null);
-  const emp = (emps || []).find(e => e.id === sol.empId);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const emp = sol.jornal ? null : (emps || []).find(e => e.id === sol.empId);
   const dec = puedeDecidir(sol, user);
   const abierta = estaAbierta(sol);
   const fila = (l, v) => v ? <div style={{ display: "flex", justifyContent: "space-between", gap: 14, padding: "7px 0", borderBottom: "1px solid rgba(44,42,40,.06)" }}><span style={{ fontSize: 12.5, color: "#6E6862", flexShrink: 0 }}>{l}</span><span style={{ fontSize: 13, fontWeight: 600, color: CHARCOAL, textAlign: "right", whiteSpace: "pre-wrap" }}>{v}</span></div> : null;
@@ -316,7 +321,7 @@ export function SolicitudDetalleImpl({ sol, user, emps, fotoDe, onDecidir, onCan
       <Avatar nombre={sol.empNombre} dataUrl={emp ? fotoDe?.(emp) : null} size={48} radius={14} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ font: "800 16px/1.2 var(--display)", color: CHARCOAL }}>{sol.empNombre}</div>
-        <div style={{ fontSize: 12.5, color: "#6E6862", marginTop: 2 }}>{sol.cargo || ""}{sol.company ? ` · ${sol.company === "subterra" ? "Subterra" : "Geotecnica"}` : ""}</div>
+        <div style={{ fontSize: 12.5, color: "#6E6862", marginTop: 2 }}>{sol.jornal ? `Jornal${sol.proyecto ? ` · ${sol.proyecto}` : ""}` : <>{sol.cargo || ""}{sol.company ? ` · ${sol.company === "subterra" ? "Subterra" : "Geotecnica"}` : ""}</>}</div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>{chipEstado(sol)}<span style={{ fontFamily: "var(--mono)", fontSize: 11, color: "#6E6862" }}>{sol.folio}</span></div>
     </div>
@@ -356,6 +361,8 @@ export function SolicitudDetalleImpl({ sol, user, emps, fotoDe, onDecidir, onCan
     </div>}
     {abierta && !dec.ok && esAprobador(user.rol) && <div style={{ fontSize: 12.5, color: "#6E6862" }}>{dec.motivo}</div>}
     {puedeCancelar(sol, user) && <div style={{ display: "flex", justifyContent: "flex-end" }}>{btn("Cancelar mi solicitud", async () => { if (!confirm("¿Cancelar esta solicitud?")) return; setBusy(true); try { if (await onCancelar(sol)) onClose(); } finally { setBusy(false); } }, { c: "#B03024", chico: true, disabled: busy })}</div>}
+    {/* 8-dic-2026: PDF de la solicitud o reporte, para fines legales (con adjuntos e historial). */}
+    <div style={{ display: "flex", justifyContent: "flex-start" }}>{btn(pdfBusy ? "Armando el PDF…" : "Descargar PDF", async () => { setPdfBusy(true); try { const { descargarSolicitudPDF } = await safeDynamicImport(() => import("./solicitud-pdf.js"), "pdf"); await descargarSolicitudPDF(sol, { por: user.nombre }); } catch (e) { alert("No se pudo armar el PDF: " + (e?.message || e)); } finally { setPdfBusy(false); } }, { chico: true, disabled: pdfBusy })}</div>
     {visor && <VisorArchivo archivo={visor} onClose={() => setVisor(null)} />}
   </div>;
 }
@@ -369,9 +376,9 @@ const FilaSolicitud = ({ s, emps, fotoDe, onClick, hoy, mostrarPersona = true })
   return <div className="gt-vidrio gt-vidrio-hover" role="button" tabIndex={0} onClick={onClick} onKeyDown={e => { if (e.key === "Enter") onClick(); }}
     style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", cursor: "pointer", opacity: cerrada ? .82 : 1 }}>
     <div style={{ width: 38, height: 38, borderRadius: 11, background: cerrada ? "rgba(44,42,40,.06)" : "rgba(232,118,45,.12)", color: cerrada ? "#6E6862" : "var(--naranja-tinta)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Ico d={TIPO_ICO[s.tipo]} size={19} /></div>
-    {mostrarPersona && <Avatar nombre={s.empNombre} dataUrl={emp ? fotoDe?.(emp) : null} size={34} radius={10} />}
+    {mostrarPersona && <Avatar nombre={s.empNombre} dataUrl={emp && !s.jornal ? fotoDe?.(emp) : null} size={34} radius={10} />}
     <div style={{ flex: 1, minWidth: 0 }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}><span style={{ font: "700 14px/1.2 var(--sans)", color: CHARCOAL }}>{mostrarPersona ? s.empNombre : TIPOS[s.tipo]?.label}</span><span style={{ fontSize: 12.5, color: "#6E6862" }}>{mostrarPersona ? `${TIPOS[s.tipo]?.corto} · ` : ""}{detalleSolicitud(s)}</span></div>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}><span style={{ font: "700 14px/1.2 var(--sans)", color: CHARCOAL }}>{mostrarPersona ? s.empNombre : TIPOS[s.tipo]?.label}</span>{s.jornal && mostrarPersona && <Chip c={C_GRIS}>Jornal</Chip>}<span style={{ fontSize: 12.5, color: "#6E6862" }}>{mostrarPersona ? `${TIPOS[s.tipo]?.corto} · ` : ""}{detalleSolicitud(s)}</span></div>
       <div style={{ fontSize: 11.5, color: "#A39C92", marginTop: 2 }}>{s.enNombreDe ? `la pidió ${s.solicitadoPor?.nombre}` : "la pidió la persona"} · {hace(s.createdAt, hoy)}{s.adjuntos?.length ? ` · ${s.adjuntos.length} adjunto${s.adjuntos.length > 1 ? "s" : ""}` : ""}</div>
     </div>
     {chipEstado(s)}

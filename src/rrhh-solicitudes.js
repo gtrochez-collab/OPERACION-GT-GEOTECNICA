@@ -157,6 +157,8 @@ export function siguienteFolio(lista = [], anio) {
 export function validarSolicitud(s, { vacs = [] } = {}) {
   if (!s || !TIPOS[s.tipo]) return "Elegí qué querés solicitar.";
   if (!s.empId) return "¿Para quién es? Elegí a la persona.";
+  // 8-dic-2026: a un jornal (personal por día, sin contrato) solo se le reporta un problema.
+  if (s.jornal && s.tipo !== "reporte") return "A un jornal solo se le puede reportar un problema.";
   if (s.tipo === "vacaciones") {
     if (!fechaValida(s.desde) || !fechaValida(s.hasta)) return "Poné desde cuándo y hasta cuándo.";
     if (s.hasta < s.desde) return "La fecha final es antes de la inicial.";
@@ -187,6 +189,7 @@ export function armarSolicitud(form, { emp, solicitante, ahora }) {
   const base = {
     tipo: form.tipo, empId: emp.id, empNombre: emp.fullName, company: emp.company || "",
     cargo: emp.position || "",
+    ...(emp.jornal ? { jornal: true, proyecto: emp.proyecto || "" } : {}),
     solicitadoPor: { username: solicitante.username, nombre: solicitante.nombre },
     enNombreDe: !!form.enNombreDe,
     estado: "pendiente", createdAt: ahora, updatedAt: ahora,

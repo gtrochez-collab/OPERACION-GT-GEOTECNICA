@@ -883,6 +883,9 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
   const [solicitudesErr, setSolicitudesErr] = useState("");
   const [vinculos, setVinculos] = useState({});
   const [hubModal, setHubModal] = useState(null);     // {t:"nueva", tipo} | {t:"ver", id}
+  // 8-dic-2026: los jornales (hr-jornaleros) también se pueden elegir al reportar un problema. Se leen solo de la nube al abrir el form.
+  const [jornalesHub, setJornalesHub] = useState([]);
+  useEffect(() => { if (hubModal?.t !== "nueva") return; let vivo = true; store.getCloud("hr-jornaleros").then(l => { if (vivo && Array.isArray(l)) setJornalesHub(l); }).catch(() => {}); return () => { vivo = false; }; }, [hubModal?.t]);
   const [solSub, setSolSub] = useState("");           // "" | vacations | leaves | constancias
   const [miSub, setMiSub] = useState("");             // "" | campo (Asistencia de campo: jornales)
   // Responsables de jornales por proyecto: quien tiene alguno ve "Asistencia de campo" (Óscar, residentes).
@@ -2874,7 +2877,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
   const renderModalHub = () => {
     if (!hubModal) return null;
     if (hubModal.t === "nueva") return <ModalHub title="Nueva solicitud" onClose={() => setHubModal(null)}>
-      <SolicitudFormImpl tipoInicial={hubModal.tipo} emps={emps} yo={yo} user={hubUser} vacs={vacs} fotoDe={fotoDe} onGuardar={crearSolicitud} onClose={() => setHubModal(null)} />
+      <SolicitudFormImpl tipoInicial={hubModal.tipo} emps={emps} jornaleros={jornalesHub} yo={yo} user={hubUser} vacs={vacs} fotoDe={fotoDe} onGuardar={crearSolicitud} onClose={() => setHubModal(null)} />
     </ModalHub>;
     const sol = solicitudes.find(x => x.id === hubModal.id);
     if (!sol) return null;

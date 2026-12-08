@@ -134,3 +134,13 @@ test("quincenas recientes y vacaciones tomadas", () => {
   const t = vacacionesTomadas(vacs, "e1", 2026);
   assert.equal(t.lista.length, 2); assert.equal(t.diasAnio, 5);
 });
+
+test("jornal: solo se le reporta un problema y la solicitud queda marcada con su proyecto", async () => {
+  const { validarSolicitud: v, armarSolicitud: a } = await import("../src/rrhh-solicitudes.js");
+  assert.match(v({ tipo: "vacaciones", empId: "j1", jornal: true, desde: "2030-01-07", hasta: "2030-01-08" }), /solo se le puede reportar/);
+  assert.equal(v({ tipo: "reporte", empId: "j1", jornal: true, categoria: "pago", descripcion: "No le pagaron las horas extra del corte." }), null);
+  const s = a({ tipo: "reporte", categoria: "pago", descripcion: "No le pagaron las horas extra.", enNombreDe: true }, { emp: { id: "j1", fullName: "Kevin Euceda", position: "Ayudante", company: "geotecnica", proyecto: "PLAN-TALLER", jornal: true }, solicitante: { username: "oscarpaz", nombre: "Oscar Paz" }, ahora: "2030-01-01T00:00:00Z" });
+  assert.equal(s.jornal, true); assert.equal(s.proyecto, "PLAN-TALLER"); assert.equal(s.enNombreDe, true);
+  const e = a({ tipo: "reporte", categoria: "pago", descripcion: "x".repeat(12) }, { emp: { id: "e1", fullName: "Ana", position: "Asistente" }, solicitante: { username: "u", nombre: "U" }, ahora: "2030-01-01T00:00:00Z" });
+  assert.equal(e.jornal, undefined);
+});
