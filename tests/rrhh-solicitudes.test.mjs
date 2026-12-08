@@ -144,3 +144,12 @@ test("jornal: solo se le reporta un problema y la solicitud queda marcada con su
   const e = a({ tipo: "reporte", categoria: "pago", descripcion: "x".repeat(12) }, { emp: { id: "e1", fullName: "Ana", position: "Asistente" }, solicitante: { username: "u", nombre: "U" }, ahora: "2030-01-01T00:00:00Z" });
   assert.equal(e.jornal, undefined);
 });
+
+test("un reporte no lo ve la persona reportada, sí quien lo cargó", async () => {
+  const { esMia } = await import("../src/rrhh-solicitudes.js");
+  const rep = { tipo: "reporte", empId: "e1", solicitadoPor: { username: "jefe" } };
+  assert.equal(esMia(rep, { username: "jefe", empId: "e9" }), true);
+  assert.equal(esMia(rep, { username: "pepe", empId: "e1" }), false);
+  assert.equal(esMia({ ...rep, solicitadoPor: { username: "pepe" } }, { username: "pepe", empId: "e1" }), true);
+  assert.equal(esMia({ tipo: "vacaciones", empId: "e1", solicitadoPor: { username: "ana" } }, { username: "pepe", empId: "e1" }), true);
+});

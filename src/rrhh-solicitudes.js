@@ -76,9 +76,10 @@ export function puedeDecidir(sol, { rol, username } = {}) {
   return { ok: true };
 }
 
-// ¿Esta solicitud es "mía"? (la pedí yo o es para mí)
+// ¿Esta solicitud es "mía"? (la pedí yo o es para mí). 8-dic-2026 (Gerson): un REPORTE
+// solo lo ve quien lo cargó (y RRHH), nunca la persona reportada.
 export const esMia = (sol, { username, empId } = {}) =>
-  !!sol && ((username && sol.solicitadoPor?.username === username) || (empId && sol.empId === empId));
+  !!sol && ((username && sol.solicitadoPor?.username === username) || (empId && sol.empId === empId && sol.tipo !== "reporte"));
 
 export const puedeVer = (sol, user = {}) => veTodo(user.rol) || esMia(sol, user);
 
