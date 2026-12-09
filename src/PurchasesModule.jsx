@@ -7820,7 +7820,8 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
   // 16-nov-2026 (Gerson): Heydee e Isaac entran de VISOR para cerrar con
   // Contabilidad el atraso de facturas — necesitan ver TODAS las compras por
   // cerrar y cerradas (solo miran y bajan el paquete; no cierran ni asignan).
-  const veTodasConta = esSupervisorConta || isVisorCompras;
+  // 9-dic-2026 (Gerson): Jorge (recepcion) también ve TODAS en Accounting, como Heydee e Isaac.
+  const veTodasConta = esSupervisorConta || isVisorCompras || isRecepcion;
   const esMiaConta = (z) => !z.cierreResponsable || z.cierreResponsable === userName;
 
   const renderConta = () => {
