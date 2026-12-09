@@ -46,7 +46,7 @@ const TH_H = { padding: "8px 10px", textAlign: "left", color: "#6E6862", fontWei
 const TD_H = { padding: "6px 10px", color: "#2C2A28", whiteSpace: "nowrap" };
 const PAL = {
   presente: { bg: "#DCF3E4", fg: "#177243" }, descanso: { bg: "#F1F0ED", fg: "#8B847C" }, nsp: { bg: "#F7DEDC", fg: "#B03024" },
-  inc: { bg: "#FBEFC4", fg: "#8A5A00" }, extra: { bg: "#FBE3D0", fg: "#A94E16" },
+  inc: { bg: "#F3E9DC", fg: "#7A5230" }, extra: { bg: "#FBE3D0", fg: "#A94E16" },
 };
 
 // ── Form del contratista (a nivel de módulo: no se remonta al teclear) ──

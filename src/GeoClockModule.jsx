@@ -875,7 +875,7 @@ export default function GeoClockModule({ userRole = "admin", userName, userKey, 
   // día completo), rojo si la denegó (se descuenta), ámbar si está pendiente.
   const estiloTarde = (mk) => {
     const dec = decisionDe(mk);
-    if (!dec) return { bg: "#FBEFC4", fg: "#8A5A00", txt: "por decidir", hora: AMBER };
+    if (!dec) return { bg: "#F3E9DC", fg: "#7A5230", txt: "por decidir", hora: AMBER };
     if (dec.estado === "aprobada") return { bg: "#DCF3E4", fg: GREEN, txt: "justificada", hora: GREEN };
     return { bg: "rgba(192,57,43,.08)", fg: RED, txt: "se descuenta", hora: RED };
   };

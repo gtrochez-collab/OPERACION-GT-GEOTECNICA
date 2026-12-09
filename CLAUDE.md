@@ -2975,6 +2975,7 @@ separado a propósito para que tablet y RRHH nunca compitan por una key.
   relee index.html sin caché cada 2 min y al volver a la pestaña; si el
   bundle cambió, la tablet kiosco (`marcaje`) se recarga sola y los demás
   ven la pastilla naranja "Hay una versión nueva del sistema · Actualizar".
+- **SIN AMARILLO (9-dic-2026, Gerson: "no me gusta ese amarillo, no combina con el sistema")**: el tono de "pendiente / por revisar" (antes ámbar #FBEFC4 con texto #8A5A00, y los avisos viejos #FEF3C7 con borde #F59E0B) es ahora ARENA pastel: fondo `#F3E9DC`, texto `#7A5230`, avisos `#FAF5EE` con borde `#DCC9B0`. Se cambió en todo el sistema (C_AMARILLO de geocost-ui / PurchasesModule / lineas-presupuesto, TONO_H.ambar de GeoTeam, celdas INC y ½, avisos). Todo color nuevo de ese tipo usa la arena, nunca amarillo.
 - **FECHAS: `hoyISO()` de `src/fechas.js`, NUNCA `new Date().toISOString().slice(0,10)`**
   (23-sep-2026, lo cazó Gerson). `toISOString()` es **UTC**: en Honduras (UTC-6)
   desde las **6:00 p.m.** ya devuelve el día SIGUIENTE. El caso: la Lic. Carolina

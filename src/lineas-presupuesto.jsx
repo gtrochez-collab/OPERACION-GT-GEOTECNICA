@@ -25,7 +25,7 @@ const solDe = (p) => String(p?.solucion || "").trim();
 
 const ORANGE_DARK = "#C75F1F";
 const C_VERDE = { color: "#177243" };
-const C_AMARILLO = { color: "#8A5A00", bg: "#FBEFC4" };
+const C_AMARILLO = { color: "#7A5230", bg: "#F3E9DC" };
 const C_ULTRA = { color: "#A94E16", bg: "rgba(232,118,45,.10)", borde: "rgba(232,118,45,.30)" };
 const uidL = () => "l" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const r2 = (x) => Math.round((Number(x) + Number.EPSILON) * 100) / 100;

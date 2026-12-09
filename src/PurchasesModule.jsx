@@ -72,7 +72,7 @@ const C_GRIS     = { color: "#6E6862", bg: "rgba(44,42,40,.06)" };
 const C_VERDE    = { color: "#177243", bg: "#DCF3E4" };   // 5.1:1 sobre su fondo (AA)
 const C_VERDE_2  = { color: "#146A3F", bg: "#C7EBD5" };
 const C_AZUL     = { color: "#1D5FAF", bg: "#DDE9FA" };
-const C_AMARILLO = { color: "#8A5A00", bg: "#FBEFC4" };
+const C_AMARILLO = { color: "#7A5230", bg: "#F3E9DC" };
 // 18-sep-2026 — dos avisos nuevos, ambos con la paleta de siempre:
 //   ROJO clarito  = VENCIDA (más de 2 semanas sin pago) — es un HECHO.
 //   NARANJA clarito = URGENTE (lo marca el equipo de finanzas) — es una DECISIÓN.
@@ -883,7 +883,7 @@ function ProjectFormImpl({ project, onSaved, allProjects, upsertProjectMeta, ren
     <div style={{ background: "#EFF6FF", border: "1px solid #93C5FD", borderRadius: 10, padding: 12, fontSize: 12, color: "#1E40AF" }}>
       💡 El <b>codigo contable</b> es opcional. Podes dejarlo vacio ahora y agregarlo luego cuando lo tengas.
     </div>
-    {aliasCambio && <div style={{ background: "#FEF3C7", border: "1px solid #F59E0B", borderRadius: 10, padding: 12, fontSize: 12, color: "#92400E" }}>
+    {aliasCambio && <div style={{ background: "#F3E9DC", border: "1px solid #DCC9B0", borderRadius: 10, padding: 12, fontSize: 12, color: "#92400E" }}>
       ⚠️ Vas a cambiar el alias de <b>"{project.short}"</b> a <b>"{f.short}"</b>. Al guardar, todas las solicitudes existentes que usaban el alias viejo se van a actualizar automaticamente al nuevo. Vas a tener que confirmar.
     </div>}
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
@@ -1962,7 +1962,7 @@ function PurchaseFormImpl({ purchase, co, userName, setModal, getProject, allPro
       </div>
     </div>
 
-    {linkedProject && !linkedProject.costsRequestFile && <div style={{ background: "#FEF3C7", border: "1px solid #F59E0B", borderRadius: 10, padding: 12, fontSize: 12, color: "#92400E" }}>
+    {linkedProject && !linkedProject.costsRequestFile && <div style={{ background: "#F3E9DC", border: "1px solid #DCC9B0", borderRadius: 10, padding: 12, fontSize: 12, color: "#92400E" }}>
       ⚠️ El proyecto <b>{linkedProject.short}</b> aun no tiene cargada la solicitud original validada por Costos. Podes subirla en la pestaña <b>Proyectos</b>.
     </div>}
     {linkedProject && linkedProject.costsRequestFile && <div style={{ background: "#ECFDF5", border: "1px solid #6EE7B7", borderRadius: 10, padding: 12, fontSize: 12, color: "#065F46" }}>
@@ -1989,8 +1989,8 @@ function PurchaseFormImpl({ purchase, co, userName, setModal, getProject, allPro
         {purchase ? `Creada: ${fmtDT(purchase.createdAt)}` : "Nueva solicitud"}
       </div>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        {saving && <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 12px", background: "#FEF3C7", border: "1px solid #F59E0B", borderRadius: 8, fontSize: 12, color: "#92400E", fontWeight: 700 }}>
-          <span style={{ display: "inline-block", width: 14, height: 14, border: "2px solid #F59E0B", borderTopColor: "transparent", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
+        {saving && <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 12px", background: "#F3E9DC", border: "1px solid #DCC9B0", borderRadius: 8, fontSize: 12, color: "#92400E", fontWeight: 700 }}>
+          <span style={{ display: "inline-block", width: 14, height: 14, border: "2px solid #DCC9B0", borderTopColor: "transparent", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
           Guardando — NO cierres ni refresques
         </div>}
         <Btn variant="ghost" onClick={() => setModal(null)} disabled={saving}>Cancelar</Btn>
@@ -2565,7 +2565,7 @@ function PaymentFormImpl({ purchase, setModal, addAudit, updatePurchase, sinCons
   const u = (k, v) => setF(p => ({ ...p, [k]: v }));
 
   return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-    <div style={{ background: "#FEF3C7", border: "1px solid #F59E0B", borderRadius: 10, padding: 14 }}>
+    <div style={{ background: "#F3E9DC", border: "1px solid #DCC9B0", borderRadius: 10, padding: 14 }}>
       <div style={{ fontSize: 12, color: "#92400E", fontWeight: 700, marginBottom: 4 }}>DETALLE DE LA SOLICITUD</div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, fontSize: 13 }}>
         <div><b>Proveedor:</b> {purchase.provider}</div>
@@ -3103,7 +3103,7 @@ function SendPickupFormImpl({ purchase, provider, setModal, enviarAOrdenRecogida
   const [sending, setSending] = useState(false);
 
   return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-    <div style={{ background: "#FEF3C7", border: "1px solid #F59E0B", borderRadius: 10, padding: 12, fontSize: 12, color: "#78350F" }}>
+    <div style={{ background: "#F3E9DC", border: "1px solid #DCC9B0", borderRadius: 10, padding: 12, fontSize: 12, color: "#78350F" }}>
       <b>Compra:</b> {purchase.provider} — {purchase.description}<br />
       <b>Proyecto destino:</b> {purchase.projectCode}
     </div>
@@ -5398,7 +5398,7 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
 
         {/* Datos bancarios del proveedor — destacados para Carolina */}
         {(p.providerBank || p.providerAccountType || p.providerAccountHolder || p.providerRTN || p.bacAccount) && (
-          <div style={{ marginTop: 16, padding: 12, background: "#FFFBEB", border: "1px solid #FCD34D", borderRadius: 10 }}>
+          <div style={{ marginTop: 16, padding: 12, background: "#FAF5EE", border: "1px solid #DCC9B0", borderRadius: 10 }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: "#92400E", marginBottom: 8, textTransform: "uppercase", letterSpacing: 0.5 }}>💳 Datos bancarios del proveedor</div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, fontSize: 13 }}>
               <div><div style={{ fontSize: 10, color: "#92400E" }}>Banco</div><div style={{ fontWeight: 600 }}>{p.providerBank || "—"}</div></div>
@@ -5500,7 +5500,7 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
             onRemove={removeReceiptFile}
           />
           {canUploadReceiptEmergency && !isTesoreria && (
-            <div style={{ marginTop: 6, fontSize: 10, color: "#92400E", background: "#FEF3C7", border: "1px solid #FCD34D", borderRadius: 6, padding: "4px 8px", lineHeight: 1.4 }}>
+            <div style={{ marginTop: 6, fontSize: 10, color: "#92400E", background: "#F3E9DC", border: "1px solid #DCC9B0", borderRadius: 6, padding: "4px 8px", lineHeight: 1.4 }}>
               ⚠️ Subida de emergencia habilitada para {isAdmin ? "Admin" : "Costos"}. Lo normal es que la suba la Lic. Carolina.
             </div>
           )}
@@ -5525,7 +5525,7 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
               {/* Alerta si pendiente */}
-              {p.deliveryStatus === "pendiente_entrega" && <div style={{ background: "#FEF3C7", border: "1px solid #F59E0B", borderRadius: 8, padding: "6px 12px", fontSize: 12, color: "#92400E", fontWeight: 600 }}>
+              {p.deliveryStatus === "pendiente_entrega" && <div style={{ background: "#F3E9DC", border: "1px solid #DCC9B0", borderRadius: 8, padding: "6px 12px", fontSize: 12, color: "#92400E", fontWeight: 600 }}>
                 ⚠️ Compra pagada — pendiente registrar recepcion de materiales
               </div>}
               <Btn small variant="info" onClick={async () => { await generateFichaPDF(p, getProject(p.projectCode), COMPANIES[p.company]?.name); }}>📥 Descargar Ficha PDF</Btn>
@@ -5630,7 +5630,7 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
 
       {/* Aviso de emergencia — visible cuando admin/costos esta actuando como Carolina */}
       {isActingAsEmergency && (
-        <div style={{ background: "#FEF3C7", border: "2px solid #F59E0B", borderRadius: 10, padding: 12, fontSize: 13, color: "#92400E", display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ background: "#F3E9DC", border: "2px solid #DCC9B0", borderRadius: 10, padding: 12, fontSize: 13, color: "#92400E", display: "flex", alignItems: "center", gap: 10 }}>
           <span style={{ fontSize: 20 }}>⚠️</span>
           <div>
             <div style={{ fontWeight: 800, marginBottom: 2 }}>Modo emergencia — {isAdmin ? "Administrador" : "Costos"}</div>
@@ -6789,7 +6789,7 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
             <div style={{ fontSize: 24, fontWeight: 800, color: "#059669" }}>{fmtL(totalPagado)}</div>
             <div style={{ fontSize: 12, color: "#64748B", marginTop: 4 }}>{pctPagadoGlobal}% del total</div>
           </div>
-          <div style={{ ...cardStyle, background: "#FFFBEB", border: "1px solid #FDE68A", textAlign: "center", padding: 18 }}>
+          <div style={{ ...cardStyle, background: "#FAF5EE", border: "1px solid #E6D8C6", textAlign: "center", padding: 18 }}>
             <div style={{ fontSize: 10, fontWeight: 700, color: "#64748B", textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 6 }}>⏳ Por pagar</div>
             <div style={{ fontSize: 24, fontWeight: 800, color: "#D97706" }}>{fmtL(totalPorPagar)}</div>
             <div style={{ fontSize: 12, color: "#64748B", marginTop: 4 }}>{pctPorPagarGlobal}% del total</div>
@@ -6922,7 +6922,7 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
     { k: "en_logistica",   label: "En logística",        ...C_AZUL,     bar: "#4A86D8", quien: "Logística" },
     { k: "con_proveedor",  label: "Con el proveedor",    ...C_AZUL,     bar: "#8FB4E8", quien: "Ana / Compras" },
     { k: "falta_ficha",    label: "Falta ficha firmada", ...C_AMARILLO, bar: "#E4B94A", quien: "Logística" },
-    { k: "por_cerrar",     label: "Por cerrar con conta", ...C_AMARILLO, bar: "#8A5A00", quien: "Responsable de cierre" },
+    { k: "por_cerrar",     label: "Por cerrar con conta", ...C_AMARILLO, bar: "#7A5230", quien: "Responsable de cierre" },
     { k: "cerrada",        label: "Cerrada",             ...C_VERDE_2,  bar: "#3E9E6B", quien: "—" },
   ];
   const ETAPA = Object.fromEntries(ETAPAS.map(e => [e.k, e]));
@@ -9345,7 +9345,7 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
         </div>
 
         {enLote
-          ? <div style={{ marginTop: 14, background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 10, padding: 12 }}>
+          ? <div style={{ marginTop: 14, background: "#FAF5EE", border: "1px solid #E6D8C6", borderRadius: 10, padding: 12 }}>
               <label style={{ fontSize: 10.5, fontWeight: 800, color: "#92400E", textTransform: "uppercase", letterSpacing: 0.5 }}>Cerrar todo lo pagado HASTA esta fecha</label>
               <input type="date" value={rez.hasta || ""} onChange={e => setRez(r => ({ ...r, hasta: e.target.value }))}
                 style={{ display: "block", marginTop: 6, padding: "8px 12px", border: "1px solid #CBD5E1", borderRadius: 8, fontSize: 13, fontFamily: "inherit", width: "100%" }} />

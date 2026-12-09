@@ -509,7 +509,7 @@ const PAL_CELDA = {
   presente: { bg: "#DCF3E4", fg: "#177243" },
   descanso: { bg: "#F1F0ED", fg: "#8B847C" },
   nsp: { bg: "#F7DEDC", fg: "#B03024" },
-  inc: { bg: "#FBEFC4", fg: "#8A5A00" },
+  inc: { bg: "#F3E9DC", fg: "#7A5230" },
   vac: { bg: "#DDE9FA", fg: "#1D5FAF" },
   extra: { bg: "#FBE3D0", fg: "#A94E16" },
   bloq: { bg: "#EEEDEA", fg: "#B5AFA6" },
@@ -1840,7 +1840,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
             </div>
           </span>
         </label>}
-        <label style={{ gridColumn: "1/-1", display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", background: "#FEF3C7", border: "1px solid #FDE68A", borderRadius: 10, fontSize: 13, color: "#92400E", cursor: "pointer" }}>
+        <label style={{ gridColumn: "1/-1", display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", background: "#F3E9DC", border: "1px solid #E6D8C6", borderRadius: 10, fontSize: 13, color: "#92400E", cursor: "pointer" }}>
           <input type="checkbox" checked={!!f.payByHour} onChange={e => u("payByHour", e.target.checked)} style={{ width: 16, height: 16, cursor: "pointer" }} />
           <span>
             <b>Pago proporcional por hora de entrada</b>
@@ -1931,7 +1931,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
             </div>
           ))}
         </div>
-        {unassigned.length > 0 && <div style={{ background: "#FEF3C7", border: "1px solid #F59E0B", borderRadius: 12, padding: 14 }}>
+        {unassigned.length > 0 && <div style={{ background: "#F3E9DC", border: "1px solid #DCC9B0", borderRadius: 12, padding: 14 }}>
           <div style={{ fontWeight: 700, fontSize: 13, color: "#92400E", marginBottom: 8 }}>Sin asignar ({unassigned.length})</div>
           {unassigned.map(e => (
             <div key={e.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0", fontSize: 12 }}>
@@ -2522,7 +2522,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
                       title={cellTitle}>
                       {cellText(val, ovr) || <span style={{ color: "#D8D4CE" }}>·</span>}
                       {ovr && <div style={{ fontSize: 7, color: "#6E6862", lineHeight: 1 }}>{ovr}</div>}
-                      {arrivalTimes[k] && <div style={{ fontSize: 7, color: "#8A5A00", lineHeight: 1, fontWeight: 700, background: "#FBEFC4", borderRadius: 2, marginTop: 1, padding: "0 2px" }}>{arrivalTimes[k]}</div>}
+                      {arrivalTimes[k] && <div style={{ fontSize: 7, color: "#7A5230", lineHeight: 1, fontWeight: 700, background: "#F3E9DC", borderRadius: 2, marginTop: 1, padding: "0 2px" }}>{arrivalTimes[k]}</div>}
                       {isEditing && <div style={{ position: "absolute", top: "100%", left: 0, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 6, boxShadow: "0 4px 12px rgba(0,0,0,.15)", zIndex: 10, minWidth: 160 }} onClick={ev => ev.stopPropagation()}>
                         <div style={{ padding: "4px 8px", fontSize: 10, color: "#64748b", borderBottom: "1px solid #F1F5F9" }}>Proyecto para este dia:</div>
                         <div style={{ padding: "4px 8px", fontSize: 11, cursor: "pointer", background: !ovr ? "#EFF6FF" : "transparent" }} onClick={() => setOverride(e.id, d.day, null)}>✓ {assignments[e.id]} (base)</div>
@@ -2530,10 +2530,10 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
                           <div key={p.short} style={{ padding: "4px 8px", fontSize: 11, cursor: "pointer", background: ovr === p.short ? "#DBEAFE" : "transparent" }} onClick={() => setOverride(e.id, d.day, p.short)}>{ovr === p.short ? "✓ " : ""}{p.short}</div>
                         ))}
                         {(e.payByHour || arrivalTimes[k]) && <>
-                          <div style={{ padding: "4px 8px", fontSize: 10, color: "#92400E", borderTop: "1px solid #F1F5F9", borderBottom: "1px solid #F1F5F9", marginTop: 4, background: "#FEF3C7", fontWeight: 700 }}>Hora de entrada (pago proporcional):</div>
-                          <div style={{ padding: "4px 8px", fontSize: 11, cursor: "pointer", background: !arrivalTimes[k] ? "#FEF3C7" : "transparent" }} onClick={() => setArrivalTime(e.id, d.day, "")}>{!arrivalTimes[k] ? "✓ " : ""}Sin marcar (paga normal)</div>
+                          <div style={{ padding: "4px 8px", fontSize: 10, color: "#92400E", borderTop: "1px solid #F1F5F9", borderBottom: "1px solid #F1F5F9", marginTop: 4, background: "#F3E9DC", fontWeight: 700 }}>Hora de entrada (pago proporcional):</div>
+                          <div style={{ padding: "4px 8px", fontSize: 11, cursor: "pointer", background: !arrivalTimes[k] ? "#F3E9DC" : "transparent" }} onClick={() => setArrivalTime(e.id, d.day, "")}>{!arrivalTimes[k] ? "✓ " : ""}Sin marcar (paga normal)</div>
                           {ARRIVAL_OPTIONS.map(t => (
-                            <div key={t} style={{ padding: "4px 8px", fontSize: 11, cursor: "pointer", background: arrivalTimes[k] === t ? "#FEF3C7" : "transparent" }} onClick={() => setArrivalTime(e.id, d.day, t)}>{arrivalTimes[k] === t ? "✓ " : ""}{t}</div>
+                            <div key={t} style={{ padding: "4px 8px", fontSize: 11, cursor: "pointer", background: arrivalTimes[k] === t ? "#F3E9DC" : "transparent" }} onClick={() => setArrivalTime(e.id, d.day, t)}>{arrivalTimes[k] === t ? "✓ " : ""}{t}</div>
                           ))}
                         </>}
                       </div>}
@@ -2543,7 +2543,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
                   <td title={st.domTrabTriple > 0 ? `${st.domTrab} DT + ${st.domTrabTriple} DT2 (triple)` : `${st.domTrab} DT`} style={{ ...TD_H, textAlign: "center", fontWeight: 700, color: (st.domTrab + st.domTrabTriple) > 0 ? "#A94E16" : "#D8D4CE" }}>{(st.domTrab + st.domTrabTriple) || ""}</td>
                   <td style={{ ...TD_H, textAlign: "center", fontWeight: 700, color: st.ferTrab > 0 ? "#A94E16" : "#D8D4CE" }}>{st.ferTrab || ""}</td>
                   <td style={{ ...TD_H, textAlign: "center", fontWeight: 700, color: st.absent > 0 ? "#B03024" : "#D8D4CE" }}>{st.absent || ""}</td>
-                  <td style={{ ...TD_H, textAlign: "center", fontWeight: 700, color: st.incap > 0 ? "#8A5A00" : "#D8D4CE" }}>{st.incap || ""}</td>
+                  <td style={{ ...TD_H, textAlign: "center", fontWeight: 700, color: st.incap > 0 ? "#7A5230" : "#D8D4CE" }}>{st.incap || ""}</td>
                 </tr>;
               })}</tbody>
             </table>
@@ -2748,7 +2748,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
     };
   };
 
-  const ConForm = () => { const [eid, setEid] = useState(""); const [tp, setTp] = useState("laboral"); const emp = emps.find(e => e.id === eid); const today = new Date().toLocaleDateString("es-HN", { day: "numeric", month: "long", year: "numeric" }); const txt = emp ? (tp === "laboral" ? `CONSTANCIA LABORAL\n\nHacemos constar que ${emp.fullName}, identidad ${emp.dni}, labora para ${COMPANIES[emp.company].name}, cargo: ${emp.position}, desde ${fmt(emp.startDate)} a la fecha.\n\nSan Pedro Sula, ${today}.\n\nGerson Steve Trochez Cubas\nRecursos Humanos` : `CONSTANCIA DE INGRESOS\n\nHacemos constar que ${emp.fullName}, identidad ${emp.dni}, labora para ${COMPANIES[emp.company].name}, cargo: ${emp.position}, salario mensual: ${fmtL(emp.salary)}.\n\nSan Pedro Sula, ${today}.\n\nGerson Steve Trochez Cubas\nRecursos Humanos`) : ""; return <div style={{ display: "flex", flexDirection: "column", gap: 16 }}><div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}><Select label="Empleado" options={ae.map(e => ({ value: e.id, label: e.fullName }))} value={eid} onChange={e => setEid(e.target.value)} /><Select label="Tipo" options={hideSalary ? [{ value: "laboral", label: "Laboral" }] : [{ value: "laboral", label: "Laboral" }, { value: "ingresos", label: "Ingresos" }]} value={tp} onChange={e => setTp(e.target.value)} /></div>{txt && <div style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 10, padding: 18 }}><pre style={{ whiteSpace: "pre-wrap", fontFamily: "'Segoe UI'", fontSize: 13, lineHeight: 1.7, margin: 0 }}>{txt}</pre></div>}<div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}><Btn variant="ghost" onClick={() => setModal(null)}>Cerrar</Btn>{txt && <Btn variant="success" onClick={() => { sC([...cons, { id: uid(), employeeId: eid, type: tp, date: new Date().toISOString(), text: txt }]); navigator.clipboard?.writeText(txt); alert("Copiado"); setModal(null); }}>Copiar y guardar</Btn>}</div></div>; };
+  const ConForm = () => { const [eid, setEid] = useState(""); const [tp, setTp] = useState("laboral"); const emp = emps.find(e => e.id === eid); const today = new Date().toLocaleDateString("es-HN", { day: "numeric", month: "long", year: "numeric" }); const txt = emp ? (tp === "laboral" ? `CONSTANCIA LABORAL\n\nHacemos constar que ${emp.fullName}, identidad ${emp.dni}, labora para ${COMPANIES[emp.company].name}, cargo: ${emp.position}, desde ${fmt(emp.startDate)} a la fecha.\n\nSan Pedro Sula, ${today}.\n\nGerson Steve Trochez Cubas\nRecursos Humanos` : `CONSTANCIA DE INGRESOS\n\nHacemos constar que ${emp.fullName}, identidad ${emp.dni}, labora para ${COMPANIES[emp.company].name}, cargo: ${emp.position}, salario mensual: ${fmtL(emp.salary)}.\n\nSan Pedro Sula, ${today}.\n\nGerson Steve Trochez Cubas\nRecursos Humanos`) : ""; return <div style={{ display: "flex", flexDirection: "column", gap: 16 }}><div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}><Select label="Empleado" options={ae.map(e => ({ value: e.id, label: e.fullName }))} value={eid} onChange={e => setEid(e.target.value)} /><Select label="Tipo" options={hideSalary ? [{ value: "laboral", label: "Laboral" }] : [{ value: "laboral", label: "Laboral" }, { value: "ingresos", label: "Ingresos" }]} value={tp} onChange={e => setTp(e.target.value)} /></div>{txt && <div style={{ background: "#FAF5EE", border: "1px solid #E6D8C6", borderRadius: 10, padding: 18 }}><pre style={{ whiteSpace: "pre-wrap", fontFamily: "'Segoe UI'", fontSize: 13, lineHeight: 1.7, margin: 0 }}>{txt}</pre></div>}<div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}><Btn variant="ghost" onClick={() => setModal(null)}>Cerrar</Btn>{txt && <Btn variant="success" onClick={() => { sC([...cons, { id: uid(), employeeId: eid, type: tp, date: new Date().toISOString(), text: txt }]); navigator.clipboard?.writeText(txt); alert("Copiado"); setModal(null); }}>Copiar y guardar</Btn>}</div></div>; };
 
   // ═══════════════════════════════════════════════════════════════════
   // HUB DE RRHH (20-oct-2026): guardado de solicitudes + decisiones
@@ -3246,7 +3246,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                         <span style={{ fontSize: 11, color: "#64748b" }}>Base HE L</span>
-                        <input value={salBaseEdits[e.id] ?? ""} onChange={ev => { const v = ev.target.value; if (/^\d{0,7}([.,]\d{0,2})?$/.test(v)) setSalBase(e.id, v); }} placeholder={String(real)} style={{ width: 96, padding: "5px 7px", border: `1px solid ${aj ? "#F59E0B" : "#CBD5E1"}`, borderRadius: 6, fontSize: 12, textAlign: "right", background: aj ? "#FFFBEB" : "#fff" }} />
+                        <input value={salBaseEdits[e.id] ?? ""} onChange={ev => { const v = ev.target.value; if (/^\d{0,7}([.,]\d{0,2})?$/.test(v)) setSalBase(e.id, v); }} placeholder={String(real)} style={{ width: 96, padding: "5px 7px", border: `1px solid ${aj ? "#F59E0B" : "#CBD5E1"}`, borderRadius: 6, fontSize: 12, textAlign: "right", background: aj ? "#FAF5EE" : "#fff" }} />
                       </div>
                       <div style={{ fontSize: 10, color: aj ? "#B45309" : "#CBD5E1", fontWeight: aj ? 700 : 400 }}>hora HE: {fmtL(hbOf(e))}</div>
                     </div>
@@ -4051,7 +4051,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
   // ── Piezas de vidrio compartidas por el hub de Asistencia (23-oct-2026) ──
   const btnH = (label, onClick, { c = CHARCOAL, lleno = false, chico = false, disabled = false, title, key } = {}) => <button key={key} type="button" title={title} onClick={onClick} disabled={disabled}
     style={{ minHeight: chico ? 34 : 42, padding: chico ? "6px 13px" : "9px 18px", borderRadius: 11, border: lleno ? "1px solid transparent" : `1px solid ${c === CHARCOAL ? "rgba(44,42,40,.14)" : c + "55"}`, background: lleno ? c : "rgba(255,255,255,.75)", color: lleno ? "#fff" : c, font: `700 ${chico ? 12.5 : 13.5}px/1 var(--sans)`, cursor: disabled ? "default" : "pointer", opacity: disabled ? .5 : 1, whiteSpace: "nowrap" }}>{label}</button>;
-  const TONO_H = { gris: { color: "#6E6862", bg: "rgba(44,42,40,.06)" }, verde: { color: "#177243", bg: "#DCF3E4" }, azul: { color: "#1D5FAF", bg: "#DDE9FA" }, ambar: { color: "#8A5A00", bg: "#FBEFC4" }, naranja: { color: "#A94E16", bg: "rgba(232,118,45,.14)" }, rojo: { color: "#B03024", bg: "rgba(192,57,43,.07)" } };
+  const TONO_H = { gris: { color: "#6E6862", bg: "rgba(44,42,40,.06)" }, verde: { color: "#177243", bg: "#DCF3E4" }, azul: { color: "#1D5FAF", bg: "#DDE9FA" }, ambar: { color: "#7A5230", bg: "#F3E9DC" }, naranja: { color: "#A94E16", bg: "rgba(232,118,45,.14)" }, rojo: { color: "#B03024", bg: "rgba(192,57,43,.07)" } };
   const chipH = (txt, tono = "gris", sx) => <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: 999, fontSize: 11.5, fontWeight: 700, color: TONO_H[tono].color, background: TONO_H[tono].bg, whiteSpace: "nowrap", ...(sx || {}) }}>{txt}</span>;
   const pillH = (label, on, onClick, key) => <button key={key} type="button" onClick={onClick} aria-pressed={on} style={{ padding: "7px 13px", borderRadius: 999, border: on ? "1px solid transparent" : "1px solid rgba(44,42,40,.12)", background: on ? ORANGE_DARK : "rgba(255,255,255,.7)", color: on ? "#fff" : CHARCOAL, font: "700 12.5px/1 var(--sans)", cursor: "pointer", whiteSpace: "nowrap" }}>{label}</button>;
   const tileH = (v, l, c = CHARCOAL, onClick) => <div className={onClick ? "gt-vidrio gt-vidrio-hover" : "gt-vidrio"} role={onClick ? "button" : undefined} onClick={onClick} style={{ padding: "12px 14px", cursor: onClick ? "pointer" : "default" }}><div style={{ font: "800 24px/1 var(--display)", color: c, letterSpacing: "-.02em" }}>{v}</div><div style={{ fontSize: 11.5, color: "#6E6862", marginTop: 5 }}>{l}</div></div>;
@@ -5734,7 +5734,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
         </div>
       </div>
 
-      {desfase && <div style={{ background: "#FEF3C7", border: "1px solid #FCD34D", borderRadius: 10, padding: "10px 14px", fontSize: 12.5, color: "#78350F", lineHeight: 1.6 }}>
+      {desfase && <div style={{ background: "#F3E9DC", border: "1px solid #DCC9B0", borderRadius: 10, padding: "10px 14px", fontSize: 12.5, color: "#78350F", lineHeight: 1.6 }}>
         ⚠️ La ficha de <b>{mov.fullName}</b> tiene último día <b>{empFicha.endDate ? fmt(empFicha.endDate) : "(sin fecha)"}</b> y este movimiento dice <b>{fmt(f.date)}</b>.
         Al guardar quedan las dos en <b>{fmt(f.date)}</b> y la asistencia se pone en gris desde el día siguiente.
       </div>}
@@ -6011,7 +6011,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
         <div>
           <div style={{ font: "800 13.5px/1.2 var(--sans)", color: m.tipo === "baja" ? "#B03024" : CHARCOAL, display: "flex", alignItems: "center", gap: 5 }}>
             {fmt(m.date)}
-            {desf && <span title={`La ficha dice ${fmt(ef.endDate)} — la asistencia se bloquea con esa. Editá el movimiento y guardá para dejar las dos en ${fmt(m.date)}.`} style={{ color: "#8A5A00", cursor: "help", fontSize: 12 }}>⚠</span>}
+            {desf && <span title={`La ficha dice ${fmt(ef.endDate)} — la asistencia se bloquea con esa. Editá el movimiento y guardá para dejar las dos en ${fmt(m.date)}.`} style={{ color: "#7A5230", cursor: "help", fontSize: 12 }}>⚠</span>}
           </div>
           <div style={{ fontSize: 11, color: "#8B847C", marginTop: 3 }}>{q.quincena} · Grupo {m.grupo}</div>
         </div>
@@ -6234,7 +6234,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
 
     return <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
       {inheritFromParent && (
-        <div style={{ gridColumn: "1/-1", background: "#FEF3C7", border: "1px solid #FBBF24", borderRadius: 10, padding: 12, fontSize: 13, color: "#92400E" }}>
+        <div style={{ gridColumn: "1/-1", background: "#F3E9DC", border: "1px solid #DCC9B0", borderRadius: 10, padding: 12, fontSize: 13, color: "#92400E" }}>
           <strong>Renovación de contrato</strong> de <b>{en(parent.employeeId)}</b>. Días acumulados al iniciar esta renovación: <b>{cumulativeDaysOf(parent)}</b>.
         </div>
       )}
@@ -6793,7 +6793,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
                     const diasParaFin = b.endDate ? daysUntil(b.endDate) : null;
                     const finVencido = diasParaFin !== null && diasParaFin < 0;
                     return (
-                      <div key={b.id} style={{ background: isActive ? (finVencido ? "#FEF3C7" : "#F8F2E6") : "#F1F5F9", borderLeft: `3px solid ${!isActive ? "#94A3B8" : finVencido ? "#F59E0B" : b.endDate ? "#7C3AED" : "#10B981"}`, borderRadius: 8, padding: "10px 14px" }}>
+                      <div key={b.id} style={{ background: isActive ? (finVencido ? "#F3E9DC" : "#F8F2E6") : "#F1F5F9", borderLeft: `3px solid ${!isActive ? "#94A3B8" : finVencido ? "#F59E0B" : b.endDate ? "#7C3AED" : "#10B981"}`, borderRadius: 8, padding: "10px 14px" }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
                           <div style={{ flex: 1 }}>
                             <div style={{ fontWeight: 700, color: "#2C2A28", fontSize: 13 }}>{b.description}</div>

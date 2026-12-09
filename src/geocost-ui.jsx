@@ -17,7 +17,7 @@ export const CHARCOAL = "#2C2A28";
 export const C_GRIS     = { color: "#6E6862", bg: "rgba(44,42,40,.06)" };
 export const C_VERDE    = { color: "#177243", bg: "#DCF3E4" };
 export const C_AZUL     = { color: "#1D5FAF", bg: "#DDE9FA" };
-export const C_AMARILLO = { color: "#8A5A00", bg: "#FBEFC4" };
+export const C_AMARILLO = { color: "#7A5230", bg: "#F3E9DC" };
 export const C_NARANJA  = { color: "#A94E16", bg: "rgba(232,118,45,.14)" };
 
 export function useIsMobile(breakpoint = 768) {

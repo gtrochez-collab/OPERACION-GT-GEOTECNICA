@@ -233,7 +233,7 @@ function CampoFoto({ titulo, sub, valor, onCambio, MAX, accept = "image/*", capt
         <button type="button" title="Girar a la izquierda" aria-label="Girar a la izquierda" onClick={() => girar(-90)} style={btnGiro}>⟲</button>
         <button type="button" title="Girar a la derecha" aria-label="Girar a la derecha" onClick={() => girar(90)} style={btnGiro}>⟳</button></>}
     </div>}
-    {girable && foto && deLado && !subiendo && <span style={{ fontSize: 11.5, color: "#8A5A00", fontWeight: 600, lineHeight: 1.3 }}>Parece que está de lado: girala con ⟲ ⟳ para que se lea derecha.</span>}
+    {girable && foto && deLado && !subiendo && <span style={{ fontSize: 11.5, color: "#7A5230", fontWeight: 600, lineHeight: 1.3 }}>Parece que está de lado: girala con ⟲ ⟳ para que se lea derecha.</span>}
     <input ref={ref} type="file" accept={accept} capture={capture} style={{ display: "none" }} onChange={async (e) => {
       const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
       setSubiendo(true);
@@ -347,7 +347,7 @@ function TarjetaJornal({ j, onClick, i }) {
       <div style={{ flex: 1 }} />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", paddingTop: 9, borderTop: "1px solid rgba(44,42,40,.07)", gap: 6 }}>
         <span style={{ font: "600 10.5px/1 var(--mono)", color: "#8A847D" }}>{j.dni}</span>
-        {tieneIdentidad(j) ? <span style={{ font: "700 10.5px/1 var(--sans)", color: "#177243" }}>ID ✓</span> : <span style={{ font: "700 10.5px/1 var(--sans)", color: "#8A5A00" }}>Falta ID</span>}
+        {tieneIdentidad(j) ? <span style={{ font: "700 10.5px/1 var(--sans)", color: "#177243" }}>ID ✓</span> : <span style={{ font: "700 10.5px/1 var(--sans)", color: "#7A5230" }}>Falta ID</span>}
       </div>
     </div>
   </div>;
@@ -416,7 +416,7 @@ function ControlDia({ valor, onValor, he, onHe, disabled, compacto, heNota }) {
     <div style={{ display: "inline-flex", background: "rgba(44,42,40,.06)", borderRadius: 12, padding: 3, gap: 2 }}>
       {(compacto ? OPCIONES_DIA_CORTO : OPCIONES_DIA).map(([x, l]) => { const on = v === x; return <button key={x} type="button" disabled={disabled} onClick={() => onValor(on ? "" : x)} aria-pressed={on}
         style={{ minWidth: compacto ? 30 : 58, minHeight: 36, padding: compacto ? "0 7px" : "0 8px", borderRadius: 10, border: "none", cursor: disabled ? "default" : "pointer", font: "700 12.5px/1 var(--sans)",
-          background: on ? (x === 0 ? "#B03024" : x === 0.5 ? "#8A5A00" : "#fff") : "transparent", color: on ? (x === 0 || x === 0.5 ? "#fff" : CHARCOAL) : "#6E6862", boxShadow: on && x >= 1 ? "0 1px 4px rgba(44,42,40,.15)" : "none" }}>{l}</button>; })}
+          background: on ? (x === 0 ? "#B03024" : x === 0.5 ? "#7A5230" : "#fff") : "transparent", color: on ? (x === 0 || x === 0.5 ? "#fff" : CHARCOAL) : "#6E6862", boxShadow: on && x >= 1 ? "0 1px 4px rgba(44,42,40,.15)" : "none" }}>{l}</button>; })}
     </div>
     <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }} title={heNota || "Horas extra"}>
       <span style={{ font: "700 11px/1 var(--sans)", color: "#8A847D", marginRight: 2 }}>HE</span>
@@ -811,7 +811,7 @@ export function AsistenciaJornales({ user, rol, proyectos = [], onVolver }) {
     const hayPrevia = liq.filas.some(f => f.hePrevia > 0);
     const TH_H = { padding: "8px 10px", textAlign: "left", color: "#6E6862", fontWeight: 700, borderBottom: "1px solid rgba(44,42,40,.08)", whiteSpace: "nowrap", fontSize: 11 };
     const TD_H = { padding: "6px 10px", color: "#2C2A28", whiteSpace: "nowrap" };
-    const PAL = { presente: { bg: "#DCF3E4", fg: "#177243" }, descanso: { bg: "#F1F0ED", fg: "#8B847C" }, nsp: { bg: "#F7DEDC", fg: "#B03024" }, medio: { bg: "#FBEFC4", fg: "#8A5A00" }, extra: { bg: "#FBE3D0", fg: "#A94E16" } };
+    const PAL = { presente: { bg: "#DCF3E4", fg: "#177243" }, descanso: { bg: "#F1F0ED", fg: "#8B847C" }, nsp: { bg: "#F7DEDC", fg: "#B03024" }, medio: { bg: "#F3E9DC", fg: "#7A5230" }, extra: { bg: "#FBE3D0", fg: "#A94E16" } };
     const DOW = ["D", "L", "M", "M", "J", "V", "S"];
     const dd = dias.map(f => { const y = +f.slice(0, 4), m0 = +f.slice(5, 7) - 1, d = +f.slice(8); const fer = esFeriado(y, m0, d); const w = new Date(f + "T12:00:00Z").getUTCDay(); return { fecha: f, day: d, dow: DOW[w], isSun: w === 0, isHoliday: fer, holidayName: fer ? nombreFeriado(y, m0, d) : "" }; });
     const CICLO = ["", 1, 0.5, 2, 0];
@@ -921,7 +921,7 @@ export function AsistenciaJornales({ user, rol, proyectos = [], onVolver }) {
         <div><div style={LBL}>Horas extra</div><div style={{ font: "800 20px/1.2 var(--display)", color: CHARCOAL }}>{fmtN(liq.totales.horasHe)}{liq.totales.heSiguiente ? <span style={{ fontSize: 11.5, color: "#8A847D", fontWeight: 600 }}> · {fmtN(liq.totales.heSiguiente)} al próximo</span> : null}</div></div>
       </div>
       <div style={{ borderTop: "1px solid rgba(44,42,40,.08)", paddingTop: 8 }}><div style={LBL}>Total a pagar el {diaCorto(corte.pago)} {fechaCorta(corte.pago)}</div><div style={{ font: "800 26px/1.15 var(--mono)", color: "#A94E16", letterSpacing: "-.02em" }}>{fmtL(liq.totales.total)}</div></div>
-      {faltanId.length > 0 && <div style={{ fontSize: 12, color: "#8A5A00" }}>Falta la identidad de {faltanId.map(f => f.nombre.split(" ").slice(0, 2).join(" ")).join(", ")}.</div>}
+      {faltanId.length > 0 && <div style={{ fontSize: 12, color: "#7A5230" }}>Falta la identidad de {faltanId.map(f => f.nombre.split(" ").slice(0, 2).join(" ")).join(", ")}.</div>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{btn("Excel", () => exportar([paqueteDe(short, docs.corte?.proyectos?.[short], liq)], "excel"), { chico: true, disabled: !liq.filas.length })}{btn("PDF de solicitud de pago", () => exportar([paqueteDe(short, { ...(docs.corte?.proyectos?.[short] || {}), elaboradoPor: docs.corte?.proyectos?.[short]?.elaboradoPor || (!esRRHH ? user.nombre : "") }, liq)], "pdf"), { c: ORANGE_DARK, lleno: true, chico: true, disabled: !liq.filas.length })}</div>
       {sucio && <div style={{ fontSize: 11.5, color: "#8A847D" }}>El reporte sale con lo que ves, aunque no lo hayas guardado.</div>}
     </div>
