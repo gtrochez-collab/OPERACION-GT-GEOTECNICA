@@ -3129,6 +3129,7 @@ separado a propósito para que tablet y RRHH nunca compitan por una key.
   Felipe 22-sep, Julia 26-sep, Luis Fernando 28-sep…) se tipearon con la regla
   "primer día fuera": con la regla nueva se les paga un día más. Gerson decidió
   NO corregirlas (1-oct-2026: "será de ahora en adelante") — no re-litigar.
+  **Días ya pagados en la LIQUIDACIÓN (9-dic-2026, Gerson — caso Ariel Zambrano, último día 6-dic)**: casilla "Los días trabajados ya se le pagaron en la liquidación" en Registrar baja y en Editar movimiento (bajas) → `pagadoEnLiquidacion: true` en la ficha (hr-emps5) y en el movimiento; `entraEnPlanilla` deja FUERA a un inactivo con esa marca (no se le calcula la quincena de su baja). Prueba en `tests/planilla-calc.test.mjs`. Ariel se marcó en la nube el 9-dic.
   **Buscador de colaborador (29-oct-2026)**: en Registrar BAJA el `<select>`
   nativo salía en blanco con los nombres cortados en Chrome de Windows (un
   select de ~1,800 px de ancho dentro del modal `wide`). `BuscadorEmpleado`

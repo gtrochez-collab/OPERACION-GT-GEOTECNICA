@@ -5713,6 +5713,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
       payrollEffectiveDate: mov.payrollEffectiveDate || "",
       realStartDate: mov.realStartDate || mov.date || "",
       notas: mov.notas || "",
+      pagadoEnLiquidacion: !!(mov.pagadoEnLiquidacion || (mov.tipo === "baja" && emps.find(x => x.id === mov.employeeId)?.pagadoEnLiquidacion)),
     });
     const u = (k, v) => setF(p => ({ ...p, [k]: v }));
     const q = getQuincena(f.excepcional && f.payrollEffectiveDate ? f.payrollEffectiveDate : f.date);
@@ -5767,6 +5768,11 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
         </div>
       )}
 
+      {!esAlta && <label style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 14px", background: f.pagadoEnLiquidacion ? "#F3E9DC" : "#F7F6F4", border: "1px solid rgba(44,42,40,.08)", borderRadius: 12, cursor: "pointer", fontSize: 13, color: "#2C2A28", lineHeight: 1.45 }}>
+        <input type="checkbox" checked={f.pagadoEnLiquidacion} onChange={e => u("pagadoEnLiquidacion", e.target.checked)} style={{ marginTop: 3 }} />
+        <span><b>Los días trabajados ya se le pagaron en la liquidación</b><br /><span style={{ fontSize: 12, color: "#6E6862" }}>No entra en la planilla de la quincena de su baja.</span></span>
+      </label>}
+
       <div>
         <label style={LABEL_HR}>Notas</label>
         <textarea
@@ -5794,6 +5800,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
             ...mov,
             date: f.date,
             notas: notasFinal,
+            ...(esAlta ? {} : { pagadoEnLiquidacion: !!f.pagadoEnLiquidacion }),
           };
           if (f.excepcional) {
             updated.payrollEffectiveDate = f.date;
@@ -5808,8 +5815,8 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
           onSave(updated);
           // Una BAJA sincroniza la ficha: el `endDate` del empleado es el ULTIMO
           // DIA en la empresa y es lo unico que mira la asistencia para pintar el gris.
-          if (!esAlta && empFicha && empFicha.endDate !== f.date) {
-            sE(emps.map(x => x.id === empFicha.id ? { ...x, status: "inactive", endDate: f.date } : x));
+          if (!esAlta && empFicha && (empFicha.endDate !== f.date || !!empFicha.pagadoEnLiquidacion !== !!f.pagadoEnLiquidacion)) {
+            sE(emps.map(x => x.id === empFicha.id ? { ...x, status: "inactive", endDate: f.date, pagadoEnLiquidacion: !!f.pagadoEnLiquidacion } : x));
           }
           setModal(null);
         }}>Guardar cambios</Btn>
@@ -5820,7 +5827,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
   const BajaForm = ({ onSave }) => {
     const [f, setF] = useState({
       employeeId: "", date: hoyISO(),
-      motivo: "Renuncia voluntaria", notas: "",
+      motivo: "Renuncia voluntaria", notas: "", pagadoEnLiquidacion: false,
     });
     const u = (k, v) => setF(p => ({ ...p, [k]: v }));
     const emp = ce.find(x => x.id === f.employeeId);
@@ -5849,6 +5856,10 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
         Es el <b>último día</b> que la persona estuvo en la empresa: <b>se le paga hasta el {fmt(f.date)}</b> (inclusive).
         Desde el <b>{fmt(diaSiguiente(f.date))}</b> en adelante su asistencia queda <b>en gris</b> (bloqueada) — domingos y feriados incluidos, así que no se le paga el descanso.
       </div>}
+      <label style={{ gridColumn: "1/-1", display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 14px", background: f.pagadoEnLiquidacion ? "#F3E9DC" : "#F7F6F4", border: "1px solid rgba(44,42,40,.08)", borderRadius: 14, cursor: "pointer", fontSize: 13, color: "#2C2A28", lineHeight: 1.45 }}>
+        <input type="checkbox" checked={f.pagadoEnLiquidacion} onChange={e => u("pagadoEnLiquidacion", e.target.checked)} style={{ marginTop: 3 }} />
+        <span><b>Los días trabajados ya se le pagaron en la liquidación</b><br /><span style={{ fontSize: 12, color: "#6E6862" }}>No entra en la planilla de la quincena de su baja (ni salario ni bonificación de esos días).</span></span>
+      </label>
       <div style={{ gridColumn: "1/-1" }}>
         <Input label="Notas / Observaciones" value={f.notas} onChange={e => u("notas", e.target.value)} />
       </div>
@@ -5857,12 +5868,12 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
         <Btn variant="danger" onClick={() => {
           if (!emp) return alert("Seleccione un empleado");
           if (!f.date) return alert("Indique fecha de baja");
-          sE(emps.map(x => x.id === emp.id ? { ...x, status: "inactive", endDate: f.date } : x));
+          sE(emps.map(x => x.id === emp.id ? { ...x, status: "inactive", endDate: f.date, pagadoEnLiquidacion: !!f.pagadoEnLiquidacion } : x));
           const mov = {
             id: uid(), tipo: "baja", company: emp.company, employeeId: emp.id,
             fullName: emp.fullName, dni: emp.dni, position: emp.position, contractType: emp.contractType,
             grupo: getGrupo(emp.company, emp.contractType), salary: Number(emp.salary) || 0, bonificacion: Number(emp.bonificacion) || 0, endDate: emp.endDate || "",
-            date: f.date, motivo: f.motivo, notas: f.notas, createdAt: new Date().toISOString(),
+            date: f.date, motivo: f.motivo, notas: f.notas, pagadoEnLiquidacion: !!f.pagadoEnLiquidacion, createdAt: new Date().toISOString(),
           };
           sM([...movs, mov]);
           // Cerrar contrato activo del empleado: status liquidated, endDate = baja

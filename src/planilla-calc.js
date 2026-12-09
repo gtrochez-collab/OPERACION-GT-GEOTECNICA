@@ -262,6 +262,9 @@ export const entraEnPlanilla = (emp, periodo, quincena) => {
   if (!emp.startDate) return emp.status === "active";
   if (emp.startDate > q.fin) return false;
   if (emp.status === "inactive" && emp.endDate && emp.endDate < q.inicio) return false;
+  // 9-dic-2026 (Gerson): los días de la quincena de la baja ya se le pagaron en
+  // la LIQUIDACIÓN → no entra en la planilla (ni en esa quincena ni después).
+  if (emp.status === "inactive" && emp.pagadoEnLiquidacion) return false;
   if (emp.status !== "active" && !emp.endDate) return false;
   return true;
 };

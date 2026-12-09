@@ -221,3 +221,10 @@ test("honorarios quincenal: el 12.5 % incluye el domingo trabajado; con constanc
   const lj = armarLinea({ emp: j, periodo: "2026-11", quincena: "1Q", asistencia: asistenciaDe(j, "2026-11", "1Q", {}) });
   assert.equal(lj.isr, 0); assert.equal(totalesLinea(lj).neto, 12500);
 });
+
+test("baja con los días ya pagados en la liquidación: no entra en la planilla", () => {
+  const e = { id: "x", status: "inactive", startDate: "2025-07-01", endDate: "2026-12-06", salary: 23500, contractType: "permanent" };
+  assert.equal(entraEnPlanilla(e, "2026-12", "1Q"), true);
+  assert.equal(entraEnPlanilla({ ...e, pagadoEnLiquidacion: true }, "2026-12", "1Q"), false);
+  assert.equal(entraEnPlanilla({ ...e, status: "active", pagadoEnLiquidacion: true }, "2026-12", "1Q"), true);
+});
