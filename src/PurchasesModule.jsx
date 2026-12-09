@@ -3380,7 +3380,7 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
   const [contaResp, setContaResp] = useState("");
   // Filtros del archivo de cerradas contablemente (mes de cierre / proyecto / texto)
   const [provQ, setProvQ] = useState("");   // buscador de proveedores
-  const [provFiltro, setProvFiltro] = useState("");   // "" | "incompletos" | "constancia"
+  const [provFiltro, setProvFiltro] = useState("");   // "" | "incompletos" | "constancia" | "top20"
   const [maqQ, setMaqQ] = useState("");               // buscador de la pestaña Máquinas (GeoMachinery)
   const [proyQ, setProyQ] = useState("");   // buscador de proyectos (23-sep-2026)
   // ── Bandeja "Por coordinar" (21-sep-2026) ──
@@ -6055,7 +6055,17 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
     const statsDe = (p) => porProv[String(p.name || "").trim().toLowerCase()] || { n: 0, pagado: 0 };
     const nIncompletos = providers.filter(incompletoDe).length;
     const nConstancia = providers.filter(p => p.constanciaFile?.fileId).length;
+    // 9-dic-2026 (Gerson): TOP 20 = los 20 proveedores a los que más se les ha
+    // pagado — para enfocarse en que tengan los datos completos y la constancia
+    // de pagos a cuenta. En ese filtro la lista va por ranking, no por letra.
+    const top20 = providers.slice().filter(p => statsDe(p).pagado > 0)
+      .sort((a, b) => statsDe(b).pagado - statsDe(a).pagado).slice(0, 20);
+    const rankTop = new Map(top20.map((p, i) => [p.id, i + 1]));
+    const listoTop = (p) => !incompletoDe(p) && !!p.constanciaFile?.fileId;
+    const nTopListos = top20.filter(listoTop).length;
+    const esTop = provFiltro === "top20";
     const sorted = providers.slice()
+      .filter(p => !esTop || rankTop.has(p.id))
       .filter(p => provFiltro !== "incompletos" || incompletoDe(p))
       .filter(p => provFiltro !== "constancia" || p.constanciaFile?.fileId)
       .filter(p => {
@@ -6064,7 +6074,7 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
           ...(p.bankAccounts || []).flatMap(b => [b.bank, b.number, b.holder])];
         return campos.some(v => String(v || "").toLowerCase().includes(q));
       })
-      .sort((a, b) => (a.name || "").localeCompare(b.name || "", "es", { sensitivity: "base" }));
+      .sort((a, b) => esTop ? rankTop.get(a.id) - rankTop.get(b.id) : (a.name || "").localeCompare(b.name || "", "es", { sensitivity: "base" }));
     const letraDe = (p) => {
       const c = String(p.name || "").trim().charAt(0).toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
       return /[A-Z]/.test(c) ? c : "#";
@@ -6087,7 +6097,10 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
         {/* Quién es */}
         <div style={{ minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            {esTop && <span style={{ font: "800 12px/1 var(--display)", color: "var(--naranja-tinta)", minWidth: 24 }}>#{rankTop.get(p.id)}</span>}
             <span style={{ font: "700 13.5px/1.25 var(--sans)", color: "var(--text)", wordBreak: "break-word" }}>{p.name}</span>
+            {esTop && !p.constanciaFile?.fileId && <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 10, fontWeight: 800, color: C_ROJO.color, background: C_ROJO.bg, whiteSpace: "nowrap" }}>Falta constancia</span>}
+            {esTop && listoTop(p) && <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 10, fontWeight: 800, color: C_VERDE.color, background: C_VERDE.bg, whiteSpace: "nowrap" }}>Listo</span>}
             {inc && <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 10, fontWeight: 800, color: C_AMARILLO.color, background: C_AMARILLO.bg, whiteSpace: "nowrap" }}>Datos incompletos</span>}
             {p.constanciaFile?.fileId && <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 10, fontWeight: 800, color: C_VERDE.color, background: C_VERDE.bg, whiteSpace: "nowrap" }} title="Tiene subida la constancia de pagos a cuenta">Constancia</span>}
           </div>
@@ -6137,6 +6150,7 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
       </div>
       <div className="gt-vidrio" style={{ padding: isMobile ? "10px 14px" : "10px 16px", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         {pill("Todos", !provFiltro, () => setProvFiltro(""))}
+        {top20.length > 0 && pill(`Top ${top20.length} · ${nTopListos} listos`, esTop, () => setProvFiltro(esTop ? "" : "top20"))}
         {pill(`Datos incompletos (${nIncompletos})`, provFiltro === "incompletos", () => setProvFiltro(provFiltro === "incompletos" ? "" : "incompletos"))}
         {pill(`Con constancia (${nConstancia})`, provFiltro === "constancia", () => setProvFiltro(provFiltro === "constancia" ? "" : "constancia"))}
         <input value={provQ} onChange={e => setProvQ(e.target.value)} placeholder={`Buscar por nombre, ${ID_FISCAL}, contacto o banco…`}
@@ -6148,6 +6162,11 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
       {sorted.length === 0
         ? <div className="gt-vidrio" style={{ padding: "44px 20px", textAlign: "center", color: "var(--text-3)", fontSize: 14 }}>
             {provQ || provFiltro ? "Ningún proveedor coincide con la búsqueda." : "Aún no hay proveedores. Tocá + Agregar proveedor."}
+          </div>
+        : esTop
+        ? <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 8 }}>
+            <div style={{ fontSize: 12, color: "var(--text-3)", padding: "2px 4px" }}>Los {top20.length} proveedores a los que más se les ha pagado · <b style={{ color: nTopListos === top20.length ? C_VERDE.color : "var(--text)" }}>{nTopListos} de {top20.length}</b> con datos completos y constancia de pagos a cuenta</div>
+            {sorted.map(fila)}
           </div>
         : letras.map(g => <div key={g.l} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 8 }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 10, padding: "6px 4px 0" }}>

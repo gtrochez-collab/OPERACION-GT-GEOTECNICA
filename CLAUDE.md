@@ -600,7 +600,7 @@ prueba sin limpiarlos después. Verificaciones destructivas: usar períodos dumm
   contacto · primera cuenta bancaria (+N más) · **cuánto se le ha pagado y
   cuántas compras** (de cp-purchases por nombre). Click = editar (mismos
   permisos `canManageProviders`). Se retiró el banner azul. "Datos
-  incompletos" = sin teléfono O sin cuenta (misma regla que el badge viejo).
+  incompletos" = sin teléfono O sin cuenta (misma regla que el badge viejo). **TOP 20 (9-dic-2026, Gerson)**: pill "Top 20 · N listos" = los 20 proveedores a los que más se les ha pagado (por nombre, en el módulo), en orden de ranking (#1…) con chips "Falta constancia" (rojo) / "Datos incompletos" / "Listo" (datos completos + constancia de pagos a cuenta) — para que Heydee complete primero esos.
   **PROYECTOS rediseñado (18-sep-2026)** — Gerson: "qué horrible se ven, quiero
   que se vean como en GeoCost". `renderProjects` usa las mismas piezas que
   `renderProyectosGrid` de GeoCostModule: tarjetas `.gt-vidrio gt-vidrio-hover`
