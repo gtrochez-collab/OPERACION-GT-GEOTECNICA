@@ -2374,7 +2374,7 @@ function BorradorSupplyFormImpl({ purchase, presupuestos = [], providers = [], p
         {dato("Proveedor", <b>{purchase.provider}</b>)}
         {dato(ID_FISCAL, purchase.providerRTN || rv.prov?.rtn || <span style={{ color: "#8A847D" }}>—</span>)}
         {rv.prov && (rv.prov.contactName || (rv.prov.phones || []).length > 0) && dato("Contacto", [rv.prov.contactName, ...(rv.prov.phones || [])].filter(Boolean).join(" · "))}
-        {rv.prov && dato("Pagos a cuenta", rv.prov.constanciaFile?.fileId ? "Tiene constancia" : <span style={{ color: "#8A847D" }}>Sin constancia en el maestro</span>)}
+        {rv.prov && dato("Pagos a cuenta", rv.prov.constanciaFile?.fileId ? "Tiene constancia" : rv.prov.sinConstancia ? <span style={{ color: "#A94E16", fontWeight: 700 }}>No tiene constancia · retener 1 % ({fmtL((Number(purchase.amount) || 0) * 0.01)})</span> : <span style={{ color: "#8A847D" }}>Sin constancia en el maestro</span>)}
         {dato("Cotización", <span>{purchase.quoteNumber ? <b>N° {purchase.quoteNumber}</b> : "Sin número"} {purchase.quoteFile && <button type="button" onClick={() => verArchivo(purchase.quoteFile)} style={{ background: "none", border: "none", color: "#1D5FAF", fontWeight: 700, cursor: "pointer", fontSize: 12.5, padding: 0, marginLeft: 6 }}>Ver PDF</button>}</span>)}
       </div>
       {/* La solicitud */}
@@ -2546,7 +2546,15 @@ function MachineFormImpl({ machine, setModal, upsertMachine, deleteMachine }) {
 }
 
 // ── PaymentFormImpl: nivel de modulo (mismo motivo que los anteriores) ──
-function PaymentFormImpl({ purchase, setModal, addAudit, updatePurchase }) {
+// 9-dic-2026 (Gerson): el proveedor NO tiene constancia de pagos a cuenta → se le
+// retiene el 1 %. Lo marca Jorge (o quien maneja proveedores) en el maestro.
+function AvisoRetencion1({ monto }) {
+  const m = Number(monto) || 0;
+  return <div style={{ background: "rgba(232,118,45,.08)", border: "1px solid rgba(232,118,45,.35)", borderRadius: 10, padding: "10px 14px", fontSize: 12.5, color: "#7A3A10", lineHeight: 1.45 }}>
+    <b>Proveedor sin constancia de pagos a cuenta:</b> retener el 1 % ({fmtL(m * 0.01)}). A transferir: <b>{fmtL(m - m * 0.01)}</b>.
+  </div>;
+}
+function PaymentFormImpl({ purchase, setModal, addAudit, updatePurchase, sinConstancia = false }) {
   const [f, setF] = useState({
     paymentMethod: purchase.paymentMethod || "Transferencia BAC",
     paymentDate: purchase.paymentDate || hoyISO(),
@@ -2568,6 +2576,7 @@ function PaymentFormImpl({ purchase, setModal, addAudit, updatePurchase }) {
         <div><b>Aprobado por:</b> {purchase.opsResponsible || "—"}</div>
       </div>
     </div>
+    {sinConstancia && <AvisoRetencion1 monto={purchase.amount} />}
 
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
       <Select label="Metodo de pago" options={PAYMENT_METHODS} value={f.paymentMethod} onChange={e => u("paymentMethod", e.target.value)} />
@@ -2655,7 +2664,7 @@ function PaymentFormImpl({ purchase, setModal, addAudit, updatePurchase }) {
 // Vive a nivel de módulo (mismo motivo que los demás forms: dentro del
 // componente se remonta con cada refresh y se pierde lo escrito).
 // ─────────────────────────────────────────────────────────────────────────
-function AbonoFormImpl({ purchase, modo = "nuevo", setModal, addAudit, updatePurchase, userName }) {
+function AbonoFormImpl({ purchase, modo = "nuevo", setModal, addAudit, updatePurchase, userName, sinConstancia = false }) {
   const convertir = modo === "convertir";
   const base = convertir ? { ...purchase, abonos: [] } : purchase;
   const falta = saldoDe(base);
@@ -2732,6 +2741,7 @@ function AbonoFormImpl({ purchase, modo = "nuevo", setModal, addAudit, updatePur
   };
 
   return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    {sinConstancia && !convertir && <AvisoRetencion1 monto={monto || falta} />}
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px,1fr))", gap: 10 }}>
       {[
         ["Monto de la solicitud", fmtL(purchase.amount), CHARCOAL],
@@ -2964,6 +2974,10 @@ function ProviderFormImpl({ provider, setModal, upsertProvider, deleteProvider, 
                 if (ref) u("constanciaFile", ref);
               }} />
             <label htmlFor="prov-constancia" style={{ display: "inline-block", background: "#059669", color: "#fff", padding: "8px 14px", borderRadius: 8, fontSize: 12, fontWeight: 800, cursor: "pointer" }}>📎 Subir constancia (PDF)</label>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, fontSize: 12.5, color: "#7A3A10", fontWeight: 700, cursor: "pointer" }}>
+              <input type="checkbox" checked={!!f.sinConstancia} onChange={e => setF(p => ({ ...p, sinConstancia: e.target.checked, sinConstanciaAt: e.target.checked ? new Date().toISOString() : null }))} />
+              El proveedor NO tiene constancia de pagos a cuenta (se le retiene el 1 %)
+            </label>
           </div>}
     </div>
 
@@ -3943,6 +3957,24 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
     const updated = { ...p, updatedAt: new Date().toISOString() };
     const next = exists ? providers.map(x => x.id === p.id ? updated : x) : [...providers, { ...updated, id: p.id || uid(), createdAt: new Date().toISOString() }];
     return await saveProviders(next);
+  };
+  // Proveedor marcado "no tiene constancia de pagos a cuenta" (retención 1 %).
+  const provSinConstancia = (nombre) => {
+    const k = String(nombre || "").trim().toLowerCase();
+    const pv = k && providers.find(x => String(x.name || "").trim().toLowerCase() === k);
+    return !!(pv && pv.sinConstancia && !pv.constanciaFile?.fileId);
+  };
+  const marcarSinConstancia = async (prov, valor) => {
+    let nube;
+    try { nube = await store.getCloud("cp-providers"); } catch { nube = null; }
+    if (!Array.isArray(nube)) { alert("No hay conexión con la nube. No se guardó: reintentá."); return false; }
+    if (!nube.some(x => x.id === prov.id)) { alert("No encontré este proveedor en la nube. Recargá la página."); return false; }
+    const at = new Date().toISOString();
+    const next = nube.map(x => x.id !== prov.id ? x : { ...x, sinConstancia: !!valor, sinConstanciaPor: valor ? (userName || userKey || "") : null, sinConstanciaAt: valor ? at : null, updatedAt: at });
+    const ok = await store.set("cp-providers", next);
+    if (!ok) { alert("No se pudo guardar. Reintentá."); return false; }
+    try { const v = await store.getCloud("cp-providers"); const r = Array.isArray(v) && v.find(x => x.id === prov.id); if (!r || !!r.sinConstancia !== !!valor) { alert("No pude confirmar el guardado. Revisá y reintentá."); return false; } setProviders(v); } catch { setProviders(next); }
+    return true;
   };
   const deleteProvider = async (id) => {
     return await saveProviders(providers.filter(x => x.id !== id));
@@ -6061,13 +6093,16 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
     const top20 = providers.slice().filter(p => statsDe(p).pagado > 0)
       .sort((a, b) => statsDe(b).pagado - statsDe(a).pagado).slice(0, 20);
     const rankTop = new Map(top20.map((p, i) => [p.id, i + 1]));
-    const listoTop = (p) => !incompletoDe(p) && !!p.constanciaFile?.fileId;
+    // "Listo" = datos completos y la constancia resuelta: subida, o marcado que NO la tiene (retención 1 %).
+    const listoTop = (p) => !incompletoDe(p) && (!!p.constanciaFile?.fileId || !!p.sinConstancia);
+    const nSinConst = providers.filter(p => p.sinConstancia && !p.constanciaFile?.fileId).length;
     const nTopListos = top20.filter(listoTop).length;
     const esTop = provFiltro === "top20";
     const sorted = providers.slice()
       .filter(p => !esTop || rankTop.has(p.id))
       .filter(p => provFiltro !== "incompletos" || incompletoDe(p))
       .filter(p => provFiltro !== "constancia" || p.constanciaFile?.fileId)
+      .filter(p => provFiltro !== "sinconst" || (p.sinConstancia && !p.constanciaFile?.fileId))
       .filter(p => {
         if (!q) return true;
         const campos = [p.name, p.rtn, p.contactName, p.contactEmail, ...(p.phones || []),
@@ -6099,12 +6134,21 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             {esTop && <span style={{ font: "800 12px/1 var(--display)", color: "var(--naranja-tinta)", minWidth: 24 }}>#{rankTop.get(p.id)}</span>}
             <span style={{ font: "700 13.5px/1.25 var(--sans)", color: "var(--text)", wordBreak: "break-word" }}>{p.name}</span>
-            {esTop && !p.constanciaFile?.fileId && <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 10, fontWeight: 800, color: C_ROJO.color, background: C_ROJO.bg, whiteSpace: "nowrap" }}>Falta constancia</span>}
+            {!p.constanciaFile?.fileId && p.sinConstancia && <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 10, fontWeight: 800, color: "#A94E16", background: "rgba(232,118,45,.1)", whiteSpace: "nowrap" }} title={`Marcado por ${p.sinConstanciaPor || "-"}`}>No tiene constancia · retener 1 %</span>}
+            {esTop && !p.constanciaFile?.fileId && !p.sinConstancia && <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 10, fontWeight: 800, color: C_ROJO.color, background: C_ROJO.bg, whiteSpace: "nowrap" }}>Falta constancia</span>}
             {esTop && listoTop(p) && <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 10, fontWeight: 800, color: C_VERDE.color, background: C_VERDE.bg, whiteSpace: "nowrap" }}>Listo</span>}
             {inc && <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 10, fontWeight: 800, color: C_AMARILLO.color, background: C_AMARILLO.bg, whiteSpace: "nowrap" }}>Datos incompletos</span>}
             {p.constanciaFile?.fileId && <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 10, fontWeight: 800, color: C_VERDE.color, background: C_VERDE.bg, whiteSpace: "nowrap" }} title="Tiene subida la constancia de pagos a cuenta">Constancia</span>}
           </div>
           {p.rtn && <div style={{ font: "600 11px/1.3 var(--mono, ui-monospace)", color: "var(--text-3)", marginTop: 3 }}>{ID_FISCAL} {p.rtn}</div>}
+          {canManageProviders && !p.constanciaFile?.fileId && <button type="button" onClick={async (ev) => {
+              ev.stopPropagation();
+              const valor = !p.sinConstancia;
+              if (!confirm(valor ? `¿Marcar que ${p.name} NO tiene constancia de pagos a cuenta?\n\nA sus pagos se les retiene el 1 %.` : `¿Quitar la marca de "no tiene constancia" a ${p.name}?`)) return;
+              await marcarSinConstancia(p, valor);
+            }} onKeyDown={ev => ev.stopPropagation()}
+            style={{ marginTop: 6, padding: "4px 11px", borderRadius: 999, cursor: "pointer", fontFamily: "inherit", fontSize: 11, fontWeight: 800, border: "1px solid var(--hairline)", background: "var(--surface)", color: p.sinConstancia ? "var(--text-3)" : "#A94E16" }}>
+            {p.sinConstancia ? "Quitar la marca" : "No tiene constancia (retener 1 %)"}</button>}
         </div>
         {/* Contacto */}
         <div style={{ minWidth: 0, fontSize: 11.5, color: "var(--text-2)", display: "flex", flexDirection: "column", gap: 2 }}>
@@ -6153,6 +6197,7 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
         {top20.length > 0 && pill(`Top ${top20.length} · ${nTopListos} listos`, esTop, () => setProvFiltro(esTop ? "" : "top20"))}
         {pill(`Datos incompletos (${nIncompletos})`, provFiltro === "incompletos", () => setProvFiltro(provFiltro === "incompletos" ? "" : "incompletos"))}
         {pill(`Con constancia (${nConstancia})`, provFiltro === "constancia", () => setProvFiltro(provFiltro === "constancia" ? "" : "constancia"))}
+        {nSinConst > 0 && pill(`No tienen constancia (${nSinConst})`, provFiltro === "sinconst", () => setProvFiltro(provFiltro === "sinconst" ? "" : "sinconst"))}
         <input value={provQ} onChange={e => setProvQ(e.target.value)} placeholder={`Buscar por nombre, ${ID_FISCAL}, contacto o banco…`}
           style={{ flex: "1 1 240px", minWidth: 180, marginLeft: isMobile ? 0 : "auto", padding: "6px 11px", border: "1px solid var(--hairline)", borderRadius: 10, fontSize: 12.5, fontFamily: "inherit", outline: "none", background: "var(--surface)" }} />
         {(provQ || provFiltro) && <Btn small variant="ghost" onClick={() => { setProvQ(""); setProvFiltro(""); }}>Limpiar</Btn>}
@@ -9266,8 +9311,8 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
       case "detail": return <Modal title={`Solicitud: ${m.d.provider} — ${m.d.projectCode}`} onClose={() => setModal(null)} wide><DetailView purchase={m.d} /></Modal>;
       case "borrador-supply": return <Modal title={`${m.d.codigo} — ${m.d.provider}`} onClose={() => setModal(null)} wide><BorradorSupplyFormImpl purchase={purchases.find(x => x.id === m.d.id) || m.d} presupuestos={presupuestos} providers={providers} purchases={purchases} calcDisponible={calcDisponible} tasa={tasaCC} puedeEnviar={canCreate} userName={userName} setModal={setModal} updatePurchase={updatePurchase} addAudit={addAudit} enviar={(p) => enviarBorradoresATesoreria([p])} devolver={esMaq ? null : devolverBorradorACompras} verArchivo={async (ref) => { try { const full = await store.getCloud(fileKey(ref.fileId)); if (!full?.dataUrl) return alert("No se pudo cargar el archivo."); setVisorGlobal({ ...full, name: full.name || ref.name }); } catch (e) { alert("Error: " + (e?.message || e)); } }} setProviders={setProviders} /></Modal>;
       case "corregir": return <Modal title={`Corregir proyecto / partida — ${m.d.codigo || m.d.provider}`} onClose={() => setModal(null)} wide><CorreccionFormImpl purchase={m.d} setModal={setModal} allProjects={allProjects} presupuestos={presupuestos} tasa={tasaCC} calcDisponible={calcDisponible} updatePurchase={updatePurchase} addAudit={addAudit} userName={userName} moduloPartida={CFG.moduloPartida} /></Modal>;
-      case "pay": return <Modal title={`Registrar pago — ${m.d.provider}`} onClose={() => setModal(null)} wide><PaymentFormImpl purchase={m.d} setModal={setModal} addAudit={addAudit} updatePurchase={updatePurchase} /></Modal>;
-      case "abono": return <Modal title={`${m.modo === "convertir" ? "Pasar a abonos" : "Registrar abono"} — ${m.d.codigo || m.d.provider}`} onClose={() => setModal({ t: "detail", d: m.d })} wide><AbonoFormImpl purchase={purchases.find(x => x.id === m.d.id) || m.d} modo={m.modo} setModal={setModal} addAudit={addAudit} updatePurchase={updatePurchase} userName={userName} /></Modal>;
+      case "pay": return <Modal title={`Registrar pago — ${m.d.provider}`} onClose={() => setModal(null)} wide><PaymentFormImpl purchase={m.d} setModal={setModal} addAudit={addAudit} updatePurchase={updatePurchase} sinConstancia={provSinConstancia(m.d.provider)} /></Modal>;
+      case "abono": return <Modal title={`${m.modo === "convertir" ? "Pasar a abonos" : "Registrar abono"} — ${m.d.codigo || m.d.provider}`} onClose={() => setModal({ t: "detail", d: m.d })} wide><AbonoFormImpl purchase={purchases.find(x => x.id === m.d.id) || m.d} modo={m.modo} setModal={setModal} addAudit={addAudit} updatePurchase={updatePurchase} userName={userName} sinConstancia={provSinConstancia(m.d.provider)} /></Modal>;
       case "pedir-pago": return <Modal title={`Pedir pago — ${m.d.codigo || m.d.provider}`} onClose={() => setModal({ t: "detail", d: m.d })} wide><PedirPagoFormImpl purchase={purchases.find(x => x.id === m.d.id) || m.d} setModal={setModal} addAudit={addAudit} updatePurchase={updatePurchase} userName={userName} encolarPago={encolarPago} /></Modal>;
       case "new-project": return <Modal title="Nuevo proyecto" onClose={() => setModal(null)}><ProjectFormImpl allProjects={allProjects} upsertProjectMeta={upsertProjectMeta} renameProjectAlias={renameProjectAlias} setModal={setModal} onSaved={(short) => { if (m.returnTo) setModal(m.returnTo); }} /></Modal>;
       case "edit-project": return <Modal title={`Editar proyecto — ${m.d.short}`} onClose={() => setModal(null)}><ProjectFormImpl allProjects={allProjects} upsertProjectMeta={upsertProjectMeta} renameProjectAlias={renameProjectAlias} setModal={setModal} project={m.d} /></Modal>;
