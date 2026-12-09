@@ -139,7 +139,8 @@ const MODULES = [
     icon: "🚛",
     desc: "Flota, rutas y despachos.",
     accent: "#2D4A6B",
-    roles: ["admin", "logistica", "recepcion", "motorista", "coordinador_maquinas"],   // Fernando: solo lectura (1-dic-2026)
+    // Fernando: solo lectura (1-dic-2026). 10-dic-2026: residentes, tesorería, Christian y Ana entran SOLO a "Solicitudes" (pedir carro, traslados, diligencias).
+    roles: ["admin", "logistica", "recepcion", "motorista", "coordinador_maquinas", "residente", "tesoreria", "costos", "asistente_compras"],
   },
   {
     id: "geoclock",

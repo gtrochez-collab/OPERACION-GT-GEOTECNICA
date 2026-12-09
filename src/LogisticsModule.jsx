@@ -32,6 +32,8 @@ import { generateFichaPDF, restoreFiles } from "./PurchasesModule.jsx";
 import { VisorArchivo } from "./visor-archivo.jsx";
 import { CURVAS_FRANJA, VueloCarnet, prefiereQuieto } from "./carnet-vuelo.jsx";
 import { hoyISO } from "./fechas.js";
+import { SolicitudesLogistica } from "./solicitudes-logistica.jsx";
+import { KEY_SOL_LOG, atiendeLog, resumenSolLog } from "./solicitudes-logistica-calc.js";
 import { ROLE_LABEL } from "./users.js";
 import { MOVIL_CSS, BarraMovil, BarraInferior, TituloMovil, PantallaCarga, TiraMovil } from "./movil.jsx";
 import { Input, Select, Textarea, Btn, Chip, Modal, C_GRIS, C_VERDE, C_AZUL, C_AMARILLO, C_NARANJA, ORANGE, ORANGE_DARK, CHARCOAL, useIsMobile, fmtFecha } from "./geocost-ui.jsx";
@@ -620,6 +622,9 @@ export default function LogisticsModule({ userRole, userName, userKey, userEmpId
   // Motorista (26-nov-2026): solo ve "Mi carro" — su salida y llegada del carro.
   const isMotorista = userRole === "motorista";
   const canEdit = isAdmin || userRole === "logistica" || userRole === "recepcion";
+  // SOLICITUDES DE LOGÍSTICA (10-dic-2026): residentes, la Lic. Carolina, Christian y Ana entran SOLO a pedir.
+  const soloPide = !canEdit && !isMotorista && userRole !== "coordinador_maquinas";
+  const [sols, setSols] = useState([]);
   const isMobile = useIsMobile();
   const hoy = hoyISO();
 
@@ -696,6 +701,7 @@ export default function LogisticsModule({ userRole, userName, userKey, userEmpId
       if (Array.isArray(mqp)) setMqPurchases(mqp);
       if (Array.isArray(e)) setEmps(e);
       try { const b = await store.getCloud("lg-bitacora"); if (Array.isArray(b)) setBitacora(b); } catch { /* sin nube: queda vacía */ }
+      try { const s = await store.getCloud(KEY_SOL_LOG); if (Array.isArray(s)) setSols(s); } catch { /* sin nube */ }
       setLoaded(true);
     })();
   }, []);
@@ -711,6 +717,7 @@ export default function LogisticsModule({ userRole, userName, userKey, userEmpId
         if (Array.isArray(p)) setPurchases(p);
         if (Array.isArray(mqp)) setMqPurchases(mqp);
         try { const b = await store.getCloud("lg-bitacora"); if (Array.isArray(b) && Date.now() - lastLocalMutAtRef.current >= 8000) setBitacora(b); } catch { /* */ }
+        try { const s = await store.getCloud(KEY_SOL_LOG); if (Array.isArray(s)) setSols(s); } catch { /* */ }
       } catch (err) { console.warn("Auto-refresh falló:", err?.message || err); }
     };
     const onVis = () => { if (document.visibilityState === "visible") refresh(); };
@@ -1717,8 +1724,9 @@ export default function LogisticsModule({ userRole, userName, userKey, userEmpId
   };
 
   // ═══════════════════════════ LAYOUT ═══════════════════════════
-  const nav = isMotorista ? [{ id: "micarro", label: "Mi carro" }] : [
+  const nav = isMotorista ? [{ id: "micarro", label: "Mi carro" }] : soloPide ? [{ id: "solicitudes", label: "Solicitudes" }] : [
     { id: "dashboard", label: "Dashboard" },
+    { id: "solicitudes", label: "Solicitudes" },
     { id: "rutas", label: "Despachos" },
     { id: "flota", label: "Flota" },
     { id: "mant", label: "Mantenimientos" },
@@ -1736,7 +1744,7 @@ export default function LogisticsModule({ userRole, userName, userKey, userEmpId
     {isMobile && <>
       <style>{MOVIL_CSS}</style>
       <BarraMovil titulo="GeoLogistics" icono={<Ico d={ICO.camion} size={18} />} usuario={userName} rol={rol} onLogout={onLogout} />
-      <BarraInferior tituloMas="GeoLogistics" secciones={nav} activa={secOk} onElegir={setSec} principales={["dashboard", "rutas", "flota"]} />
+      <BarraInferior tituloMas="GeoLogistics" secciones={nav} activa={secOk} onElegir={setSec} principales={["solicitudes", "rutas", "flota"]} />
     </>}
     {!isMobile && <>
       <div style={{ position: "relative", zIndex: 2, flexShrink: 0, borderBottom: "1px solid rgba(44,42,40,.08)", padding: "12px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
@@ -1752,13 +1760,13 @@ export default function LogisticsModule({ userRole, userName, userKey, userEmpId
         </div>
       </div>
       <div style={{ position: "relative", zIndex: 2, display: "flex", borderBottom: "1px solid rgba(44,42,40,.08)", overflowX: "auto", whiteSpace: "nowrap", flexShrink: 0, paddingLeft: 20, scrollbarWidth: "none" }}>
-        {nav.map(x => { const active = secOk === x.id; const badge = x.id === "rutas" ? statsDesp.atrasados : x.id === "mant" ? vehicles.filter(v => estadoPreventivo(v, hoy).urgencia === "vencido").length : 0; return <button key={x.id} onClick={() => setSec(x.id)} style={{ padding: "14px 18px", background: "transparent", border: "none", boxShadow: active ? `inset 0 -2px 0 ${ORANGE}` : "none", color: active ? "var(--naranja-tinta)" : "var(--text-3)", font: `${active ? 800 : 600} 13px/1 var(--sans)`, cursor: "pointer", whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 7 }}>{x.label}{badge > 0 && <span style={{ minWidth: 18, height: 18, padding: "0 5px", borderRadius: 99, background: "#C0392B", color: "#fff", font: "800 10.5px/18px var(--sans)", textAlign: "center", boxSizing: "border-box" }}>{badge}</span>}</button>; })}
+        {nav.map(x => { const active = secOk === x.id; const badge = x.id === "solicitudes" ? (atiendeLog(userRole) ? resumenSolLog(sols, hoy).pendientes : 0) : x.id === "rutas" ? statsDesp.atrasados : x.id === "mant" ? vehicles.filter(v => estadoPreventivo(v, hoy).urgencia === "vencido").length : 0; return <button key={x.id} onClick={() => setSec(x.id)} style={{ padding: "14px 18px", background: "transparent", border: "none", boxShadow: active ? `inset 0 -2px 0 ${ORANGE}` : "none", color: active ? "var(--naranja-tinta)" : "var(--text-3)", font: `${active ? 800 : 600} 13px/1 var(--sans)`, cursor: "pointer", whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 7 }}>{x.label}{badge > 0 && <span style={{ minWidth: 18, height: 18, padding: "0 5px", borderRadius: 99, background: "#C0392B", color: "#fff", font: "800 10.5px/18px var(--sans)", textAlign: "center", boxSizing: "border-box" }}>{badge}</span>}</button>; })}
       </div>
     </>}
     <div style={{ position: "relative", zIndex: 1, flex: 1, overflow: "auto" }}>
       <div style={{ padding: isMobile ? "10px 12px 24px" : "18px 32px 32px", maxWidth: 1500, margin: "0 auto" }}>
         {isMobile && !fichaId && <TituloMovil>{(nav.find(n => n.id === secOk) || {}).label}</TituloMovil>}
-        {secOk === "micarro" ? <MiCarroImpl user={{ username: userKey, nombre: userName, empId: userEmpId }} vehicles={vehicles} bitacora={bitacora} emps={emps} onRegistrar={registrarUso} /> : secOk === "dashboard" ? renderDashboard() : secOk === "rutas" ? renderRutas() : secOk === "flota" ? renderFlota() : secOk === "mant" ? renderMant() : renderMotoristas()}
+        {secOk === "solicitudes" ? <SolicitudesLogistica user={{ username: userKey, nombre: userName, rol: userRole }} sols={sols} setSols={setSols} vehicles={vehicles} motoristas={motoristas} proyectos={allProjects} /> : secOk === "micarro" ? <MiCarroImpl user={{ username: userKey, nombre: userName, empId: userEmpId }} vehicles={vehicles} bitacora={bitacora} emps={emps} onRegistrar={registrarUso} /> : secOk === "dashboard" ? renderDashboard() : secOk === "rutas" ? renderRutas() : secOk === "flota" ? renderFlota() : secOk === "mant" ? renderMant() : renderMotoristas()}
       </div>
     </div>
     {renderModal()}
