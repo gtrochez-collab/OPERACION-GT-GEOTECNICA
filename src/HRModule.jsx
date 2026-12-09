@@ -1587,7 +1587,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
   const ANA_TABS = ["employees", "contracts", "payroll", "solicitudes", "asistencia", "mi"];
   const nav = esPortalSolo ? allNav.filter(n => n.id === "mi")
     : isAsistente ? allNav.filter(n => ["asistencia", "mi"].includes(n.id))
-    : isPhotoOnly ? allNav.filter(n => ["employees", "mi"].includes(n.id))
+    : isPhotoOnly ? allNav.filter(n => ["employees", "asistencia", "mi"].includes(n.id))   // 9-dic-2026 (Gerson): Jorge también arma y edita asistencia y horas extras, como Ana
     : isOscarTardies || isAsistenteSV ? allNav.filter(n => ["asistencia", "mi"].includes(n.id))
     : isAnaRH ? allNav.filter(n => ANA_TABS.includes(n.id))
     : allNav;
