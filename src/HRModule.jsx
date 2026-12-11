@@ -29,7 +29,7 @@ import { KEY_CONTRATISTAS, keyAsistContrat, estimacionQuincena } from "./contrat
 import { proyectosDeResponsable } from "./jornales-calc.js";
 import { SeguroSocialImpl } from "./ihss.jsx";
 import { useEvaluaciones, EvaluacionesVista } from "./evaluaciones.jsx";
-import { esAdminEval, equiposDe, pendientesDe, cicloActivo as cicloEval, fechaLarga as fechaLargaEval } from "./evaluaciones-calc.js";
+import { EVALUACIONES_ABIERTAS, esAdminEval, equiposDe, pendientesDe, cicloActivo as cicloEval, fechaLarga as fechaLargaEval } from "./evaluaciones-calc.js";
 import { USERS as USERS_EVAL } from "./users.js";
 import { PortalRRHH, BandejaRRHH, SolicitudFormImpl, SolicitudDetalleImpl, ModalHub, ICO as ICO_HUB, GenerarConstanciaImpl, pdfDeRegistroConstancia } from "./rrhh-hub.jsx";
 
@@ -1585,7 +1585,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
     { id: "costos", icon: "💵", label: "Costos" },
     // Accesos al sistema (solo admin): usuarios de GeoSupply desde la ficha.
     ...(puedeAccesos ? [{ id: "accesos", icon: "🔑", label: "Accesos" }] : []),
-    ...(esAdminEval(userRole) && !esPortalSolo ? [{ id: "evaluaciones", icon: "⭐", label: "Evaluaciones" }] : []),
+    ...(EVALUACIONES_ABIERTAS && esAdminEval(userRole) && !esPortalSolo ? [{ id: "evaluaciones", icon: "⭐", label: "Evaluaciones" }] : []),
   ];
   // Pestañas que ve Ana (asistente_compras): todo lo operativo de personal,
   // sin nada de dinero (planilla/costos) ni el reporte de altas y bajas.
@@ -2835,7 +2835,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
   // El Salvador (13-nov-2026): la asistencia de campo es la de los CONTRATISTAS
   // de servicios; quien no es de RRHH (Edy, el PM) solo marca días y horas.
   const evalPend = pendientesDe(evalDatos.cfg, evalDatos.evals, userKey);
-  const evaluaEquipos = equiposDe(evalDatos.cfg, userKey).length > 0;
+  const evaluaEquipos = EVALUACIONES_ABIERTAS && equiposDe(evalDatos.cfg, userKey).length > 0;
   const renderMiRRHH = () => miSub === "evaluar" ? <EvaluacionesVista datos={evalDatos} user={hubUser} emps={emps} fotoDe={fotoDe} onVolver={() => setMiSub("")} /> : miSub === "campo" ? (esSV
     ? <ContratistasSV proyectos={hrProjects} user={hubUser} puedeEditar soloAsistencia={!ROLES_RRHH_JORNAL.includes(userRole)} onVolver={() => setMiSub("")} />
     : <AsistenciaCampo user={hubUser} rol={userRole} proyectos={hrProjects} onVolver={() => setMiSub("")} />) : <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>

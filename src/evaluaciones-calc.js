@@ -39,6 +39,10 @@ export const esAdminEval = (rol) => ROLES_EVAL_ADMIN.includes(rol);
 
 const c = (id, nombre, ayuda, peso = 1) => ({ id, nombre, ayuda, peso });
 // Gerson (10-dic-2026): TODAS las evaluaciones llevan 8 preguntas: 5 del puesto + estas 3 estándar.
+// ESCONDIDAS a propósito (11-dic-2026, Gerson: "no lo pongas visible para nadie hasta que cerremos todas"):
+// ni la pestaña Evaluaciones ni "Evaluar a mi equipo" salen mientras esto sea false.
+export const EVALUACIONES_ABIERTAS = false;
+
 export const ESTANDAR = [
   c("puntualidad", "Puntualidad y cumplimiento de horario", "¿Llega a tiempo, cumple su jornada y avisa cuando no puede venir?"),
   c("presion", "Manejo de la presión", "¿Mantiene la calma y responde bien cuando hay urgencias o mucha carga?"),
