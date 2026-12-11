@@ -9429,8 +9429,10 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
   ];
   // Dashboard y Resumen (command center) solo para admin/gerencia/costos —
   // quien necesita seguimiento end-to-end. Ana ve su Kanban.
-  const canSeeResumen = isAdmin || isGerencia || isCostos || isVisorCompras || isCoordinadorMaquinas;
-  const canSeeDashboard = canSeeResumen;
+  const canSeeDashboard = isAdmin || isGerencia || isCostos || isVisorCompras || isCoordinadorMaquinas;
+  // 11-dic-2026 (Gerson): Ana y Jorge también ven Supply Chain, para seguir que
+  // logística recoja y entregue lo que se coordinó desde Por coordinar.
+  const canSeeResumen = canSeeDashboard || isAnaRol || isRecepcion;
   // Prioridades es la cola de pago: la arma Finanzas y la ejecuta Tesorería.
   // Jorge (recepción) y Ana no tienen nada que hacer ahí.
   const canSeePri = canEditPri || isGerencia || isVisorCompras || isCoordinadorMaquinas;
@@ -9442,7 +9444,7 @@ export default function PurchasesModule({ userRole, userName, userKey, onBack, o
     : isAsistenteSV
     ? allNav.filter(n => n.id === "list")
     : isAsistenteCompras && !esMaq
-    ? allNav.filter(n => n.id === "ana" || n.id === "entregas" || n.id === "accounting" || n.id === "providers")
+    ? allNav.filter(n => n.id === "resumen" || n.id === "ana" || n.id === "entregas" || n.id === "accounting" || n.id === "providers")
     : allNav.filter(n => {
         if (n.id === "resumen") return canSeeResumen;
         if (n.id === "dashboard") return canSeeDashboard;
