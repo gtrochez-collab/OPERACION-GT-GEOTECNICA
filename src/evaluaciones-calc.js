@@ -1,0 +1,346 @@
+// =====================================================================
+// EVALUACIONES POR EQUIPO — lógica PURA (sin React ni store; Node-safe)
+// 9-dic-2026, Gerson: "que cada jefe evalúe a SU equipo, en GeoTeam; no
+// puede ser la misma métrica para todos: no puedo evaluar a Fernando lo
+// mismo que a Ana". Para el cierre de año; SIN capataces, operadores ni
+// cuadrillas (Gerson: "todavía no estamos en ese punto").
+//
+// Keys (solo getCloud, prefijo hr-eval en SKIP_LOCAL_PREFIXES):
+//   hr-eval-config  { plantillas [{id, nombre, criterios [{id, nombre, ayuda, peso}]}],
+//                     equipos [{id, nombre, evaluador (username), evaluadorNombre, plantillaId,
+//                               miembros [{id, tipo emp|jornal|libre, empId, jornalId, nombre, cargo, plantillaId?}]}],
+//   (un jornal de hr-jornaleros entra con tipo "jornal" + jornalId; una persona puede estar
+//    en DOS equipos —Neftalí: lo evalúan el Dr. Edy y el Ing. Iglesias— y su calificación
+//    final es el promedio de lo que le dieron)
+//                     ciclos [{id, nombre, estado abierto|cerrado, fechaLimite YYYY-MM-DD}], updatedAt, updatedBy }
+//   hr-evaluaciones [{id, cicloId, equipoId, miembroId, empId, nombre, cargo,
+//                     plantillaId, plantillaNombre, criterios [{id, nombre, ayuda, peso, nota 1-5|null, comentario}],
+//                     fortalezas, mejoras, compromisos, estado borrador|enviada, nota,
+//                     evaluador {username, nombre}, cargadaPor {username, nombre},
+//                     createdAt, updatedAt, enviadaAt, historial [{accion, por, at}]}]
+// Los criterios se COPIAN a la evaluación: cambiar la plantilla después no
+// altera lo ya evaluado.
+// =====================================================================
+
+export const KEY_EVAL_CONFIG = "hr-eval-config";
+export const KEY_EVALUACIONES = "hr-evaluaciones";
+
+export const ESCALA = [
+  { n: 1, corto: "Muy bajo", label: "Muy por debajo de lo esperado" },
+  { n: 2, corto: "Bajo", label: "Por debajo de lo esperado" },
+  { n: 3, corto: "Cumple", label: "Cumple lo esperado" },
+  { n: 4, corto: "Supera", label: "Supera lo esperado" },
+  { n: 5, corto: "Sobresale", label: "Sobresaliente" },
+];
+
+// Quiénes ven TODAS las evaluaciones y administran equipos y criterios.
+export const ROLES_EVAL_ADMIN = ["admin", "tesoreria"];
+export const esAdminEval = (rol) => ROLES_EVAL_ADMIN.includes(rol);
+
+const c = (id, nombre, ayuda, peso = 1) => ({ id, nombre, ayuda, peso });
+// Gerson (10-dic-2026): TODAS las evaluaciones llevan 8 preguntas: 5 del puesto + estas 3 estándar.
+export const ESTANDAR = [
+  c("puntualidad", "Puntualidad y cumplimiento de horario", "¿Llega a tiempo, cumple su jornada y avisa cuando no puede venir?"),
+  c("presion", "Manejo de la presión", "¿Mantiene la calma y responde bien cuando hay urgencias o mucha carga?"),
+  c("actitud", "Actitud y disposición", "¿Tiene buena actitud, trata con respeto y ayuda al equipo y a la empresa?"),
+];
+
+// Criterios de arranque por equipo. Gerson los ajusta en Evaluaciones → Criterios.
+export const PLANTILLAS_BASE = [
+  { id: "pl-jefaturas", nombre: "Dirección y jefaturas de área", criterios: [
+    c("resultados", "Resultados del área", "Lo que el área entregó en el año contra lo que se esperaba"),
+    c("liderazgo", "Liderazgo y desarrollo de su equipo", "Dirige, forma y da seguimiento a su gente"),
+    c("planificacion", "Planificación y cumplimiento de metas", "Se adelanta, pone fechas y las cumple"),
+    c("recursos", "Manejo del presupuesto y los recursos", "Cuida costos, equipo y tiempo de la empresa"),
+    c("decisiones", "Toma de decisiones", "Decide con criterio y se hace cargo del resultado"),
+    ...ESTANDAR,
+  ] },
+  { id: "pl-rrhh", nombre: "Recursos Humanos y apoyo a compras", criterios: [
+    c("expedientes", "Contratos, altas y bajas y asistencia al día", "¿Los contratos, las altas y bajas y la asistencia de su gente quedan al día y sin errores?"),
+    c("solicitudes", "Atención de las solicitudes del personal", "¿Atiende y resuelve a tiempo vacaciones, permisos, constancias y reportes?"),
+    c("coordinar", "Coordinación de lo pagado hacia el proyecto", "¿Coordina a tiempo lo que ya se pagó para que llegue al proyecto, sin que se le acumule?"),
+    c("cotizar", "Cotizaciones", "¿Cotiza bien y rápido lo que piden los proyectos, buscando buen precio?"),
+    c("confidencialidad", "Discreción y criterio", "¿Maneja con discreción y criterio la información del personal?"),
+    ...ESTANDAR,
+  ] },
+  { id: "pl-logistica", nombre: "Logística, almacén y taller (jefatura)", criterios: [
+    c("orden", "Orden e inventario", "¿El almacén, el taller y el plantel están ordenados y lo que hay está inventariado?"),
+    c("despachos", "Despachos y flota", "¿Lo que piden los proyectos llega a tiempo y los vehículos están en buen estado y bien controlados?"),
+    c("liderazgo", "Liderazgo y coordinación", "¿Organiza a su equipo y coordina bien con los proyectos y compras?"),
+    c("disponibilidad", "Disponibilidad y solución de problemas", "¿Está disponible cuando la operación lo necesita y resuelve los imprevistos?"),
+    c("fondos", "Manejo y trazabilidad de los fondos", "¿Maneja bien las cajas chicas de su área: pide lo justo, registra cada gasto con su factura y liquida a tiempo?"),
+    ...ESTANDAR,
+  ] },
+  { id: "pl-maquinas", nombre: "Gestión de máquinas (jefatura)", criterios: [
+    c("disponibilidad", "Disponibilidad de la maquinaria", "¿La maquinaria está disponible cuando el proyecto la necesita, sin paros por falta de mantenimiento?"),
+    c("preventivo", "Horómetro y mantenimiento preventivo", "¿Lleva al día el horómetro y los mantenimientos preventivos de cada máquina?"),
+    c("respuesta", "Respuesta ante fallas", "¿Cuando una máquina falla, responde rápido y la vuelve a poner a trabajar?"),
+    c("costos", "Control del gasto y de las cajas chicas", "¿Controla el gasto en repuestos y reparaciones, y maneja bien sus cajas chicas: lo justo, cada gasto con su factura y liquidado a tiempo?"),
+    c("liderazgo", "Liderazgo del servicio técnico", "¿Organiza, enseña y saca adelante a su equipo de servicio técnico?"),
+    ...ESTANDAR,
+  ] },
+  { id: "pl-servicio", nombre: "Servicio técnico (mecánicos)", criterios: [
+    c("calidad", "Calidad de las reparaciones", "El trabajo queda bien y no regresa por lo mismo"),
+    c("respuesta", "Tiempo de respuesta", "Atiende rápido y termina en el tiempo acordado"),
+    c("conocimiento", "Diagnóstico y conocimiento técnico", "Encuentra la falla y sabe cómo resolverla"),
+    c("herramientas", "Cuidado de herramientas y repuestos", "No pierde, no desperdicia, devuelve lo que usa"),
+    c("seguridad", "Seguridad, orden y limpieza", "Usa su equipo de protección y deja el área ordenada"),
+    ...ESTANDAR,
+  ] },
+  { id: "pl-almacen", nombre: "Almacén y auxiliares", criterios: [
+    c("exactitud", "Exactitud en entregas e inventario", "Entrega lo correcto y cuenta bien"),
+    c("rapidez", "Rapidez para despachar", "Prepara y entrega sin atrasar a los proyectos"),
+    c("registro", "Registro en el sistema", "Entradas, salidas y conteos cargados el mismo día"),
+    c("cuidado", "Cuidado de materiales y equipo", "Nada se daña ni se pierde por descuido"),
+    c("orden", "Orden y limpieza", "Su área se mantiene ordenada y limpia"),
+    ...ESTANDAR,
+  ] },
+  { id: "pl-motoristas", nombre: "Motoristas", criterios: [
+    c("manejo", "Manejo seguro", "Respeta las normas; sin accidentes ni multas"),
+    c("vehiculo", "Cuidado del vehículo", "Lo mantiene limpio y reporta las fallas a tiempo"),
+    c("entregas", "Puntualidad en las entregas", "Sale y llega cuando se le pide"),
+    c("bitacora", "Bitácora y reportes", "Kilometraje, combustible y novedades registrados"),
+    c("carga", "Cuidado de la carga", "El material llega completo y en buen estado"),
+    ...ESTANDAR,
+  ] },
+  { id: "pl-taller", nombre: "Taller (soldadura y torno)", criterios: [
+    c("calidad", "Calidad del trabajo", "Las piezas quedan a medida y bien terminadas"),
+    c("tiempos", "Cumplimiento de tiempos", "Entrega lo que se le pide cuando se necesita"),
+    c("material", "Aprovechamiento del material", "Poco desperdicio; cuida consumibles"),
+    c("seguridad", "Seguridad y equipo de protección", "Trabaja protegido y sin poner en riesgo a otros"),
+    c("equipo", "Cuidado del equipo y orden del taller", "Máquinas y herramientas cuidadas, área ordenada"),
+    ...ESTANDAR,
+  ] },
+  { id: "pl-contabilidad", nombre: "Contabilidad", criterios: [
+    c("exactitud", "Exactitud de los registros", "Lo registrado cuadra y no hay que rehacerlo"),
+    c("cierres", "Cierres y entregas a tiempo", "Cierres de mes, cajas chicas y reportes en fecha"),
+    c("fiscal", "Cumplimiento fiscal", "Declaraciones, retenciones y facturas en regla"),
+    c("orden", "Orden de la documentación", "Todo respaldado y fácil de encontrar"),
+    c("confidencialidad", "Confidencialidad", "Maneja la información con reserva"),
+    ...ESTANDAR,
+  ] },
+  { id: "pl-residentes", nombre: "PMO · Ingenieros residentes", criterios: [
+    c("programa", "Cumplimiento del programa de obra", "El proyecto avanza según lo planificado"),
+    c("costos", "Control de costos y materiales", "Pide a tiempo, sin desperdicio y dentro del presupuesto"),
+    c("calidad", "Calidad técnica de la ejecución", "El trabajo cumple el diseño y las especificaciones"),
+    c("seguridad", "Seguridad en la obra", "Hace cumplir las normas; sin accidentes"),
+    c("cuadrilla", "Manejo de la cuadrilla", "Organiza, exige y cuida a su gente"),
+    ...ESTANDAR,
+  ] },
+  { id: "pl-control", nombre: "PMO · Planificación y control", criterios: [
+    c("exactitud", "Exactitud de estimaciones y avances", "Los números se pueden cobrar y defender"),
+    c("plazos", "Entregas a tiempo", "Estimaciones, programaciones y reportes en fecha"),
+    c("seguimiento", "Seguimiento a los proyectos", "Detecta atrasos y faltantes antes de que peguen"),
+    c("reportes", "Calidad de los reportes", "Claros, completos y fáciles de leer"),
+    c("coordinacion", "Coordinación con residentes y Operaciones", "Pide y da la información a tiempo"),
+    ...ESTANDAR,
+  ] },
+  { id: "pl-diseno", nombre: "Diseño y oficina técnica", criterios: [
+    c("calidad", "Calidad técnica de planos y cálculos", "Correctos, completos y sin retrabajos"),
+    c("plazos", "Cumplimiento de plazos", "Entrega cuando se comprometió"),
+    c("detalle", "Atención al detalle", "Revisa su trabajo antes de entregarlo"),
+    c("soporte", "Soporte a la obra", "Responde las consultas de los proyectos a tiempo"),
+    c("archivo", "Orden de archivos y versiones", "Se sabe cuál es el plano vigente"),
+    ...ESTANDAR,
+  ] },
+];
+
+// Gerson (9-dic-2026): las evaluaciones del cierre se terminan a más tardar el miércoles 16 de diciembre.
+export const CICLO_BASE = { id: "cierre-2026", nombre: "Cierre de año 2026", estado: "abierto", fechaLimite: "2026-12-16" };
+
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const DIAS_SEM = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+/** "miércoles 16 de diciembre" (fecha pura, sin corrimiento de zona). */
+export function fechaLarga(iso) {
+  const [y, m, d] = String(iso || "").split("-").map(Number); if (!y || !m || !d) return "";
+  return `${DIAS_SEM[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d} de ${MESES[m - 1]}`;
+}
+/** Días que faltan para la fecha límite (0 = hoy, negativo = ya pasó). null si no hay fecha. hoy = YYYY-MM-DD de Honduras. */
+export function diasParaLimite(ciclo, hoy) {
+  if (!ciclo?.fechaLimite || !hoy) return null;
+  const a = Date.UTC(...hoy.split("-").map((n, i) => i === 1 ? n - 1 : +n)), b = Date.UTC(...ciclo.fechaLimite.split("-").map((n, i) => i === 1 ? n - 1 : +n));
+  return Math.round((b - a) / 86400000);
+}
+/** "Faltan 7 días" · "Vence mañana" · "Vence hoy" · "Venció hace 2 días". */
+export function textoLimite(ciclo, hoy) {
+  const d = diasParaLimite(ciclo, hoy); if (d == null) return "";
+  return d > 1 ? `faltan ${d} días` : d === 1 ? "vence mañana" : d === 0 ? "vence hoy" : `venció hace ${-d} ${-d === 1 ? "día" : "días"}`;
+}
+
+/** Lo guardado en la nube + lo de arranque para lo que falte. */
+export function configEfectiva(cfg) {
+  const o = cfg && typeof cfg === "object" && !Array.isArray(cfg) ? cfg : {};
+  return {
+    ...o,
+    plantillas: Array.isArray(o.plantillas) && o.plantillas.length ? o.plantillas : PLANTILLAS_BASE,
+    equipos: Array.isArray(o.equipos) ? o.equipos : [],
+    ciclos: Array.isArray(o.ciclos) && o.ciclos.length ? o.ciclos : [CICLO_BASE],
+  };
+}
+
+export const cicloActivo = (cfg) => { const l = configEfectiva(cfg).ciclos; return l.find(x => x.estado !== "cerrado") || l[l.length - 1]; };
+export const plantillaDe = (cfg, id) => configEfectiva(cfg).plantillas.find(p => p.id === id) || null;
+/** La plantilla con que se evalúa a un miembro: la suya o la del equipo. */
+export const plantillaDeMiembro = (cfg, equipo, miembro) => plantillaDe(cfg, miembro?.plantillaId || equipo?.plantillaId);
+
+/** Los equipos que evalúa un usuario. */
+export const equiposDe = (cfg, username) => configEfectiva(cfg).equipos.filter(e => e.evaluador && e.evaluador === username);
+
+const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+const r2 = (n) => Math.round(n * 100) / 100;
+
+/** Promedio ponderado de los criterios CALIFICADOS (1-5). null si no hay ninguno. */
+export function notaDe(criterios) {
+  let suma = 0, pesos = 0;
+  for (const k of criterios || []) {
+    const n = num(k.nota); if (n < 1 || n > 5) continue;
+    const p = num(k.peso) > 0 ? num(k.peso) : 1;
+    suma += n * p; pesos += p;
+  }
+  return pesos ? r2(suma / pesos) : null;
+}
+export const pctDe = (nota) => nota == null ? null : Math.round((nota / 5) * 100);
+
+/** Cómo se lee una nota. tono: verde | azul | gris | arena | rojo. */
+export function etiquetaNota(nota) {
+  if (nota == null) return { texto: "Sin calificar", tono: "gris" };
+  if (nota >= 4.5) return { texto: "Sobresaliente", tono: "verde" };
+  if (nota >= 3.5) return { texto: "Supera lo esperado", tono: "verde" };
+  if (nota >= 2.5) return { texto: "Cumple lo esperado", tono: "azul" };
+  if (nota >= 1.5) return { texto: "Necesita mejorar", tono: "arena" };
+  return { texto: "Muy por debajo", tono: "rojo" };
+}
+
+export const faltanPorCalificar = (ev) => (ev?.criterios || []).filter(k => !(num(k.nota) >= 1 && num(k.nota) <= 5));
+
+/** Antes de ENVIAR: todo calificado y, si la nota es baja o muy alta en algo, que diga por qué. */
+export function validarEnvio(ev) {
+  const faltan = faltanPorCalificar(ev);
+  if (!ev?.criterios?.length) return "Este equipo no tiene criterios. Pedile a Coordinación que los cargue.";
+  if (faltan.length) return `Falta calificar ${faltan.length === 1 ? `"${faltan[0].nombre}"` : `${faltan.length} criterios`}.`;
+  const sinPorque = ev.criterios.filter(k => num(k.nota) <= 2 && String(k.comentario || "").trim().length < 5);
+  if (sinPorque.length) return `Explicá en el comentario por qué calificaste bajo "${sinPorque[0].nombre}".`;
+  if (String(ev.fortalezas || "").trim().length < 5) return "Escribí al menos una fortaleza.";
+  if (String(ev.mejoras || "").trim().length < 5) return "Escribí al menos algo que tiene que mejorar.";
+  return "";
+}
+
+/** La evaluación de un miembro en un ciclo (hay UNA por ciclo + equipo + miembro). */
+export const evaluacionDe = (evals, cicloId, equipoId, miembroId) =>
+  (evals || []).find(e => e && e.cicloId === cicloId && e.equipoId === equipoId && e.miembroId === miembroId) || null;
+
+/** Evaluación en blanco para un miembro, con los criterios COPIADOS de su plantilla. */
+export function nuevaEvaluacion({ id, ciclo, equipo, miembro, plantilla, evaluador, ahora }) {
+  return {
+    id, cicloId: ciclo.id, cicloNombre: ciclo.nombre, equipoId: equipo.id, equipoNombre: equipo.nombre,
+    miembroId: miembro.id, empId: miembro.empId || null, nombre: miembro.nombre, cargo: miembro.cargo || "",
+    plantillaId: plantilla?.id || null, plantillaNombre: plantilla?.nombre || "",
+    criterios: (plantilla?.criterios || []).map(k => ({ id: k.id, nombre: k.nombre, ayuda: k.ayuda || "", peso: num(k.peso) > 0 ? num(k.peso) : 1, nota: null, comentario: "" })),
+    fortalezas: "", mejoras: "", compromisos: "", estado: "borrador", nota: null,
+    evaluador: { username: equipo.evaluador || evaluador?.username || "", nombre: equipo.evaluadorNombre || evaluador?.nombre || "" },
+    createdAt: ahora, updatedAt: ahora, historial: [],
+  };
+}
+
+/**
+ * Quién puede VER una evaluación: quien evalúa ese equipo y los administradores
+ * de evaluaciones. NADIE ve la suya (ni un administrador): se la entrega su jefe.
+ */
+export function puedeVer(ev, user, cfg) {
+  if (!ev || !user) return false;
+  if (user.empId && ev.empId && user.empId === ev.empId) return false;
+  if (esSobreMi(ev, user)) return false;
+  if (esAdminEval(user.rol)) return true;
+  const eq = configEfectiva(cfg).equipos.find(e => e.id === ev.equipoId);
+  return !!user.username && (ev.evaluador?.username === user.username || eq?.evaluador === user.username);
+}
+const limpio = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\b(lic|ing|dr|dra|abog|don|sr|sra)\b\.?/g, "").replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+/** ¿Esta evaluación (o este miembro) es de quien está viendo? Por ficha o, si no tiene, por nombre. */
+export function esSobreMi(evOMiembro, user) {
+  if (!evOMiembro || !user) return false;
+  if (user.empId && evOMiembro.empId) return user.empId === evOMiembro.empId;
+  const a = limpio(evOMiembro.nombre), b = limpio(user.nombre);
+  if (!a || !b) return false;
+  const pa = a.split(" "), pb = b.split(" ");
+  const corto = pa.length <= pb.length ? pa : pb, largo = pa.length <= pb.length ? pb : pa;
+  return corto.length >= 2 && corto.every(w => largo.includes(w));
+}
+
+/** Quién puede ESCRIBIR una evaluación: su evaluador mientras no la envíe; un administrador siempre (menos la suya). */
+export function puedeEditar(ev, user, cfg, ciclo) {
+  if (!puedeVer(ev, user, cfg)) return false;
+  if (ciclo && ciclo.estado === "cerrado") return false;
+  if (esAdminEval(user.rol)) return true;
+  return ev.estado !== "enviada";
+}
+
+/** Avance de un equipo en un ciclo. */
+export function avanceEquipo(equipo, evals, cicloId) {
+  const filas = (equipo?.miembros || []).map(m => { const ev = evaluacionDe(evals, cicloId, equipo.id, m.id); return { miembro: m, ev, estado: !ev ? "pendiente" : ev.estado === "enviada" ? "enviada" : "borrador" }; });
+  const enviadas = filas.filter(f => f.estado === "enviada");
+  const notas = enviadas.map(f => f.ev.nota).filter(n => n != null);
+  return { filas, total: filas.length, enviadas: enviadas.length, borradores: filas.filter(f => f.estado === "borrador").length,
+    pendientes: filas.filter(f => f.estado === "pendiente").length, promedio: notas.length ? r2(notas.reduce((a, b) => a + b, 0) / notas.length) : null };
+}
+
+/** Resumen de todo un ciclo (para Coordinación). */
+export function resumenCiclo(cfg, evals, cicloId) {
+  const equipos = configEfectiva(cfg).equipos.map(e => ({ equipo: e, ...avanceEquipo(e, evals, cicloId) }));
+  const total = equipos.reduce((a, e) => a + e.total, 0), enviadas = equipos.reduce((a, e) => a + e.enviadas, 0);
+  const notas = equipos.flatMap(e => e.filas.filter(f => f.estado === "enviada" && f.ev.nota != null).map(f => f.ev.nota));
+  return { equipos, total, enviadas, borradores: equipos.reduce((a, e) => a + e.borradores, 0), pendientes: total - enviadas,
+    promedio: notas.length ? r2(notas.reduce((a, b) => a + b, 0) / notas.length) : null };
+}
+
+/** Lo que le falta a un usuario por evaluar en el ciclo abierto (para el aviso de Mi RRHH). */
+export function pendientesDe(cfg, evals, username) {
+  const ciclo = cicloActivo(cfg);
+  if (!ciclo || ciclo.estado === "cerrado") return 0;
+  return equiposDe(cfg, username).reduce((a, e) => a + avanceEquipo(e, evals, ciclo.id).filas.filter(f => f.estado !== "enviada").length, 0);
+}
+
+/** Revisa un equipo antes de guardarlo. */
+export function validarEquipo(eq) {
+  if (String(eq?.nombre || "").trim().length < 3) return "Poné el nombre del equipo.";
+  if (!eq.evaluador) return "Elegí quién evalúa a este equipo.";
+  if (!eq.plantillaId) return "Elegí los criterios con que se evalúa.";
+  const vistos = new Set();
+  for (const m of eq.miembros || []) {
+    if (String(m.nombre || "").trim().length < 3) return "Hay una persona sin nombre.";
+    const k = m.empId || m.jornalId || limpio(m.nombre);
+    if (vistos.has(k)) return `${m.nombre} está dos veces en el equipo.`;
+    vistos.add(k);
+  }
+  return "";
+}
+
+/** La misma persona en cualquier equipo: por ficha, por jornal o por nombre. */
+export const llavePersona = (m) => m?.empId ? "e:" + m.empId : m?.jornalId ? "j:" + m.jornalId : "n:" + limpio(m?.nombre);
+
+/**
+ * La calificación por persona del ciclo: promedio de sus evaluaciones ENVIADAS
+ * (casi siempre una; dos si la comparten dos jefes). Ordenadas de mayor a menor.
+ */
+export function calificacionesPorPersona(cfg, evals, cicloId) {
+  const mapa = new Map();
+  for (const e of configEfectiva(cfg).equipos) for (const m of e.miembros || []) {
+    const k = llavePersona(m);
+    if (!mapa.has(k)) mapa.set(k, { llave: k, nombre: m.nombre, cargo: m.cargo || "", jornal: m.tipo === "jornal", empId: m.empId || null, evaluaciones: [] });
+    const ev = evaluacionDe(evals, cicloId, e.id, m.id);
+    mapa.get(k).evaluaciones.push({ equipo: e.nombre, evaluador: e.evaluadorNombre || e.evaluador, estado: !ev ? "pendiente" : ev.estado, nota: ev && ev.estado === "enviada" ? ev.nota : null });
+  }
+  return [...mapa.values()].map(p => {
+    const notas = p.evaluaciones.map(x => x.nota).filter(n => n != null);
+    const nota = notas.length ? r2(notas.reduce((a, b) => a + b, 0) / notas.length) : null;
+    return { ...p, nota, pct: pctDe(nota), completa: p.evaluaciones.every(x => x.estado === "enviada") };
+  }).sort((a, b) => (b.nota ?? -1) - (a.nota ?? -1) || a.nombre.localeCompare(b.nombre, "es"));
+}
+
+/** Revisa una plantilla de criterios antes de guardarla. */
+export function validarPlantilla(p) {
+  if (String(p?.nombre || "").trim().length < 3) return "Poné el nombre de estos criterios.";
+  const cs = (p.criterios || []).filter(k => String(k.nombre || "").trim());
+  if (cs.length < 3) return "Poné al menos 3 criterios.";
+  if (cs.some(k => !(num(k.peso) > 0))) return "El peso de cada criterio tiene que ser mayor que cero.";
+  return "";
+}

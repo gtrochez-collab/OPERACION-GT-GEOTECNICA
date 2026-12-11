@@ -64,5 +64,12 @@ export function sedeDeJornal(tablet, proyecto) {
 export function jornalesDeTablet(tablet, jornaleros = []) {
   const activos = (jornaleros || []).filter(j => j && j.id && j.status !== "inactive" && j.fullName);
   if (!ubicacionesDeTablet(tablet).length) return activos;
-  return activos.filter(j => sedeDeJornal(tablet, j.proyecto));
+  return activos.filter(j => proyectoDeJornalEnTablet(tablet, j));
+}
+/** Un jornal puede tener VARIOS proyectos en su ficha (`proyectos`): el que cubre esta
+ *  tablet (el primero que cubra), o el primero de su ficha si la tablet no tiene ubicaciones. */
+export function proyectoDeJornalEnTablet(tablet, j) {
+  const l = Array.isArray(j?.proyectos) && j.proyectos.length ? j.proyectos : (j?.proyecto ? [j.proyecto] : []);
+  if (!ubicacionesDeTablet(tablet).length) return l[0] || "";
+  return l.find(p => sedeDeJornal(tablet, p)) || "";
 }

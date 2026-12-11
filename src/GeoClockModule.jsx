@@ -32,7 +32,7 @@ import { esFeriadoQuincena } from "./holidays.js";
 import { HORARIOS, horarioDe, TOLERANCIA_MIN, gcMarkKey, minTardeDe } from "./HRModule.jsx";
 import { GT_CSS } from "./gt-ui.js";
 import { MOVIL_CSS, BarraMovil, BarraInferior, PantallaCarga, TiraMovil, HojaMovil } from "./movil.jsx";
-import { ubicacionDeMarcaje, ubicacionesDeTablet, nombreUbicacion, sedeDeJornal, jornalesDeTablet } from "./geoclock-calc.js";
+import { ubicacionDeMarcaje, ubicacionesDeTablet, nombreUbicacion, sedeDeJornal, jornalesDeTablet, proyectoDeJornalEnTablet } from "./geoclock-calc.js";
 import { KEY_JORNALEROS } from "./jornales-calc.js";
 import { esSV } from "./operacion.js";
 import { vincularEmpleado, KEY_VINCULOS } from "./rrhh-solicitudes.js";
@@ -371,8 +371,10 @@ export default function GeoClockModule({ userRole = "admin", userName, userKey, 
   // Un jornal visto como "persona" del reloj (mismos campos que una ficha de GeoTeam).
   const personasJornal = useMemo(() => (jornaleros || []).filter(j => j && j.id && j.fullName).map(j => ({
     ...j, company: j.company || (esSV ? "subterra" : "geotecnica"), position: j.position || "Jornal",
-    department: "Jornales", project: j.proyecto || "", esJornal: true, status: j.status === "inactive" ? "inactive" : "active",
-  })), [jornaleros]);
+    department: "Jornales", esJornal: true, status: j.status === "inactive" ? "inactive" : "active",
+    proyecto: proyectoDeJornalEnTablet(tabletDe(userName), j) || j.proyecto || "",
+    project: proyectoDeJornalEnTablet(tabletDe(userName), j) || j.proyecto || "",
+  })), [jornaleros, userName]);
   // Todos los que pueden tener marcajes: fichas de GeoTeam + jornales.
   const personas = useMemo(() => [...emps, ...personasJornal], [emps, personasJornal]);
 

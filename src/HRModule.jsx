@@ -28,6 +28,9 @@ import { ContratistasSV, estimacionPDF, estimacionExcel } from "./contratistas.j
 import { KEY_CONTRATISTAS, keyAsistContrat, estimacionQuincena } from "./contratistas-calc.js";
 import { proyectosDeResponsable } from "./jornales-calc.js";
 import { SeguroSocialImpl } from "./ihss.jsx";
+import { useEvaluaciones, EvaluacionesVista } from "./evaluaciones.jsx";
+import { esAdminEval, equiposDe, pendientesDe, cicloActivo as cicloEval, fechaLarga as fechaLargaEval } from "./evaluaciones-calc.js";
+import { USERS as USERS_EVAL } from "./users.js";
 import { PortalRRHH, BandejaRRHH, SolicitudFormImpl, SolicitudDetalleImpl, ModalHub, ICO as ICO_HUB, GenerarConstanciaImpl, pdfDeRegistroConstancia } from "./rrhh-hub.jsx";
 
 // ── GeoInventory → GeoTeam (13-oct-2026): "Equipo asignado" ────────────────
@@ -878,7 +881,10 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
   // portal "Mi RRHH" (residentes, Fernando, Arturo, visores…). Los de RRHH
   // ven además la bandeja "Solicitudes" y su propio "Mi RRHH" al final.
   const ROLES_RRHH = ["admin", "tesoreria", "asistente", "costos", "recepcion", "asistente_compras", "logistica", "gerencia", "asistente_sv"];
-  const esPortalSolo = !ROLES_RRHH.includes(userRole);
+  const soloMiRRHH = !!USERS_EVAL.find(u => u.username === userKey)?.soloMiRRHH;
+  const esPortalSolo = soloMiRRHH || !ROLES_RRHH.includes(userRole);
+  // EVALUACIONES POR EQUIPO (9-dic-2026): cada jefe evalúa a su equipo desde Mi RRHH; Coordinación arma los equipos.
+  const evalDatos = useEvaluaciones();
   const [solicitudes, setSolicitudes] = useState([]);
   const [solicitudesErr, setSolicitudesErr] = useState("");
   const [vinculos, setVinculos] = useState({});
@@ -1579,6 +1585,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
     { id: "costos", icon: "💵", label: "Costos" },
     // Accesos al sistema (solo admin): usuarios de GeoSupply desde la ficha.
     ...(puedeAccesos ? [{ id: "accesos", icon: "🔑", label: "Accesos" }] : []),
+    ...(esAdminEval(userRole) && !esPortalSolo ? [{ id: "evaluaciones", icon: "⭐", label: "Evaluaciones" }] : []),
   ];
   // Pestañas que ve Ana (asistente_compras): todo lo operativo de personal,
   // sin nada de dinero (planilla/costos) ni el reporte de altas y bajas.
@@ -2827,13 +2834,16 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
   };
   // El Salvador (13-nov-2026): la asistencia de campo es la de los CONTRATISTAS
   // de servicios; quien no es de RRHH (Edy, el PM) solo marca días y horas.
-  const renderMiRRHH = () => miSub === "campo" ? (esSV
+  const evalPend = pendientesDe(evalDatos.cfg, evalDatos.evals, userKey);
+  const evaluaEquipos = equiposDe(evalDatos.cfg, userKey).length > 0;
+  const renderMiRRHH = () => miSub === "evaluar" ? <EvaluacionesVista datos={evalDatos} user={hubUser} emps={emps} fotoDe={fotoDe} onVolver={() => setMiSub("")} /> : miSub === "campo" ? (esSV
     ? <ContratistasSV proyectos={hrProjects} user={hubUser} puedeEditar soloAsistencia={!ROLES_RRHH_JORNAL.includes(userRole)} onVolver={() => setMiSub("")} />
     : <AsistenciaCampo user={hubUser} rol={userRole} proyectos={hrProjects} onVolver={() => setMiSub("")} />) : <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
     {solicitudesErr && <div style={{ background: "rgba(192,57,43,.07)", borderRadius: 14, padding: "10px 14px", fontSize: 12.5, color: "#B03024" }}>{solicitudesErr}</div>}
     <PortalRRHH user={hubUser} yo={yo} vinculoEstado={vinculoYo.como} emps={emps} vacs={vacs} lvs={lvs} cons={cons} solicitudes={solicitudes} fotoDe={fotoDe} gcTardies={gcTardies} leerMarcas={leerMarcas}
       onNueva={(tipo) => setHubModal({ t: "nueva", tipo })} onAbrir={(s) => setHubModal({ t: "ver", id: s.id })} onVincular={vincularUsuario}
-      onAsistenciaCampo={veCampo ? () => setMiSub("campo") : undefined} />
+      onAsistenciaCampo={veCampo ? () => setMiSub("campo") : undefined}
+      onEvaluar={evaluaEquipos ? () => setMiSub("evaluar") : undefined} evaluarPendientes={evalPend} evaluarHasta={cicloEval(evalDatos.cfg)?.fechaLimite ? fechaLargaEval(cicloEval(evalDatos.cfg).fechaLimite) : ""} />
   </div>;
   const renderSolicitudesHub = () => {
     if (solSub) return <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -6914,7 +6924,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
     if (!permitidas.includes(sec) && nav.length < allNav.length) return renderSec2(permitidas[0]);
     return renderSec2(sec);
   };
-  const renderSec2 = (s) => { switch (s) { case "employees": return renderEmps(); case "contracts": return renderContracts(); case "bonuses": return renderBonuses(); case "payroll": return renderPayroll(); case "vacations": return renderVacs(); case "leaves": return renderLvs(); case "attendance": return renderAtts(); case "tardanzas": return renderTardanzas(); case "kpis": return renderKpis(); case "movimientos": return renderMovs(); case "constancias": return renderCons(); case "costos": return renderCostosMO(); case "horasextras": return renderHE(); case "accesos": return renderAccesos(); case "solicitudes": return renderSolicitudesHub(); case "mi": return renderMiRRHH(); case "asistencia": return renderAsistenciaHub(); default: return renderDashboard(); } };
+  const renderSec2 = (s) => { switch (s) { case "employees": return renderEmps(); case "contracts": return renderContracts(); case "bonuses": return renderBonuses(); case "payroll": return renderPayroll(); case "vacations": return renderVacs(); case "leaves": return renderLvs(); case "attendance": return renderAtts(); case "tardanzas": return renderTardanzas(); case "kpis": return renderKpis(); case "movimientos": return renderMovs(); case "constancias": return renderCons(); case "costos": return renderCostosMO(); case "horasextras": return renderHE(); case "accesos": return renderAccesos(); case "solicitudes": return renderSolicitudesHub(); case "mi": return renderMiRRHH(); case "evaluaciones": return <EvaluacionesVista datos={evalDatos} user={hubUser} emps={emps} fotoDe={fotoDe} admin />; case "asistencia": return renderAsistenciaHub(); default: return renderDashboard(); } };
 
   const renderModal = () => { if (!modal) return null; const m = modal; switch (m.t) {
     case "en": return <Modal title="Nuevo empleado" onClose={() => setModal(null)} wide><EmpForm onSave={e => sE([...emps, e])} /></Modal>;
@@ -6966,7 +6976,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
   // Dashboard, KPI's y Empleados NO llevan el <fieldset disabled>: solo
   // muestran (los botones que escriben ya se ocultan por rol) y así un rol de
   // solo lectura puede buscar y filtrar.
-  const SIN_CANDADO = ["dashboard", "kpis", "employees", "contracts", "solicitudes", "mi"];
+  const SIN_CANDADO = ["dashboard", "kpis", "employees", "contracts", "solicitudes", "mi", "evaluaciones"];
   const secVista = nav.some(n => n.id === sec) ? sec : nav[0]?.id;
   const candado = isReadOnly && !SIN_CANDADO.includes(secVista);
   return <div className="gt-entra-modulo" style={{ display: "flex", flexDirection: "column", height: "100dvh", fontFamily: "var(--sans)", background: "var(--bg)", color: CHARCOAL, position: "relative", overflow: "hidden" }}>

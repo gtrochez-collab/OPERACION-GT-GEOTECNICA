@@ -235,7 +235,7 @@ export function SolicitudesLogistica({ user, sols, setSols, vehicles, motoristas
         </div>
         <div style={{ font: "700 14.5px/1.3 var(--sans)", color: CHARCOAL, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{s.motivo}</div>
         <div style={{ fontSize: 12.5, color: "#6E6862" }}>{s.origen ? `${s.origen} → ` : ""}{s.destino}{s.pasajeros ? ` · ${s.pasajeros} ${s.pasajeros === 1 ? "persona" : "personas"}` : ""}{s.carga ? ` · ${s.tipo === "maquina" ? "mover" : "lleva"} ${s.carga}` : ""}</div>
-        <div style={{ fontSize: 12, color: "#8A847D" }}>Pidió {s.solicitante?.nombre}{s.proyecto ? ` · ${s.proyecto}` : ""}{s.conMotorista === false ? " · maneja él/ella" : ""}</div>
+        <div style={{ fontSize: 12, color: "#8A847D" }}>Pidió {s.solicitante?.nombre}{s.proyecto ? ` · ${s.proyecto}` : ""}{s.conMotorista === false ? " · maneja quien pidió" : ""}</div>
         {a && <div style={{ fontSize: 12.5, color: C_AZUL.color, fontWeight: 700 }}>{[a.plate || a.vehiculo, a.motorista].filter(Boolean).join(" · ")}</div>}
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: isMobile ? "space-between" : "flex-end" }}>

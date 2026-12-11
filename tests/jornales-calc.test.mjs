@@ -85,3 +85,14 @@ test("traslapes: el mismo día en dos proyectos (y las HE de la misma fecha)", a
   assert.deepEqual(t.filter(x => x.tipo === "he").map(x => [x.id, x.fecha]), [["b", "2026-11-02"]]);
   assert.deepEqual(traslapesDelCorte({}), []);
 });
+
+// VARIOS PROYECTOS por jornal (11-dic-2026)
+import { proyectosDeJornal, trabajaEnProyecto, textoProyectos } from "../src/jornales-calc.js";
+test("un jornal puede estar en varios proyectos; las fichas viejas siguen con uno", () => {
+  assert.deepEqual(proyectosDeJornal({ proyecto: "AUREA" }), ["AUREA"]);
+  assert.deepEqual(proyectosDeJornal({ proyecto: "AUREA", proyectos: ["AUREA", "REPRESA", "AUREA", ""] }), ["AUREA", "REPRESA"]);
+  assert.deepEqual(proyectosDeJornal({}), []);
+  assert.equal(trabajaEnProyecto({ proyectos: ["AUREA", "REPRESA"] }, "REPRESA"), true);
+  assert.equal(trabajaEnProyecto({ proyecto: "AUREA" }, "REPRESA"), false);
+  assert.equal(textoProyectos({ proyectos: ["AUREA", "REPRESA"] }), "AUREA · REPRESA");
+});

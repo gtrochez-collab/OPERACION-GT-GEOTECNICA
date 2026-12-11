@@ -54,3 +54,13 @@ test("jornales de la tablet: activos de un proyecto que ella cubre; sin ubicacio
   assert.deepEqual(jornalesDeTablet(tabletOscar, js).map(j => j.id), ["a"]);
   assert.deepEqual(jornalesDeTablet({}, js).map(j => j.id), ["a", "c"]);
 });
+
+import { proyectoDeJornalEnTablet } from "../src/geoclock-calc.js";
+test("jornal con dos proyectos: marca en la tablet que cubre uno de ellos, con ese proyecto", () => {
+  const j = { id: "x", fullName: "X", proyectos: ["TORRE ADOBE", "PLAN-TALLER"], proyecto: "TORRE ADOBE" };
+  const tPlantel = { ubicaciones: ["ADMINISTRACIÓN", "PLANTEL"] };
+  assert.equal(proyectoDeJornalEnTablet(tPlantel, j), "PLAN-TALLER");
+  assert.equal(proyectoDeJornalEnTablet({ ubicacion: "TORRE ADOBE" }, j), "TORRE ADOBE");
+  assert.equal(proyectoDeJornalEnTablet({ ubicacion: "AUREA" }, j), "");
+  assert.deepEqual(jornalesDeTablet(tPlantel, [j]).map(z => z.id), ["x"]);
+});

@@ -163,6 +163,16 @@ export function validarJornalero(j, todos = []) {
   if (dup) return `Ya existe un jornal con esa identidad: ${dup.fullName}.`;
   return null;
 }
+// VARIOS PROYECTOS (11-dic-2026, Gerson: "un jornal que trabajó mitad del corte en un
+// proyecto y mitad en otro: que le aparezcan los 2; el sistema detecta que no traslapen
+// días"). Campo ADITIVO `proyectos: [short]`; `proyecto` sigue siendo el PRIMERO (lo
+// leen las fichas viejas, GeoClock y los reportes). Sin `proyectos` se usa `proyecto`.
+export function proyectosDeJornal(j) {
+  const l = Array.isArray(j?.proyectos) && j.proyectos.length ? j.proyectos : (j?.proyecto ? [j.proyecto] : []);
+  return [...new Set(l.map(x => String(x || "").trim()).filter(Boolean))];
+}
+export const trabajaEnProyecto = (j, short) => !!short && proyectosDeJornal(j).includes(short);
+export const textoProyectos = (j) => proyectosDeJornal(j).join(" · ");
 export const formatoDni = (v) => { const d = String(v || "").replace(/\D/g, "").slice(0, 13); return d.length > 8 ? `${d.slice(0, 4)}-${d.slice(4, 8)}-${d.slice(8)}` : d.length > 4 ? `${d.slice(0, 4)}-${d.slice(4)}` : d; };
 export const tieneIdentidad = (j) => !!(j?.dniFrente?.fileId);
 

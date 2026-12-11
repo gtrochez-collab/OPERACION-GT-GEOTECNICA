@@ -35,6 +35,7 @@ import { esFeriado, nombreFeriado } from "./holidays.js";
 import {
   KEY_JORNALEROS, keyCorteJornal, KEY_RESPONSABLES, proyectosDeResponsable, corteDe, corteAnterior, corteSiguiente, diasDelCorte, diaCorto, fechaCorta, fechaLarga,
   nombreCorte, proyectoVacio, ponerCelda, mezclarProyecto, cambiosEntre, liquidarProyecto, validarJornalero, formatoDni,
+  proyectosDeJornal, trabajaEnProyecto, textoProyectos,
   tieneIdentidad, valorHora, num, MAX_HE_DIA, traslapesDelCorte,
 } from "./jornales-calc.js";
 
@@ -245,7 +246,9 @@ function CampoFoto({ titulo, sub, valor, onCambio, MAX, accept = "image/*", capt
 export function JornalFormImpl({ inicial, todos, puedeTarifa, user, onGuardar, onClose, proyectos = [], proyectoDefault = "" }) {
   const nuevo = !inicial;
   const sugerida = useMemo(() => { const c = {}; (todos || []).forEach(j => { if (j.salarioDia) c[j.salarioDia] = (c[j.salarioDia] || 0) + 1; }); return Number(Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0]) || ""; }, [todos]);
-  const [f, setF] = useState(() => inicial ? { ...inicial } : { fullName: "", dni: "", phone: "", position: "Ayudante", salarioDia: sugerida, notas: "", status: "active", proyecto: proyectoDefault || "" });
+  const [f, setF] = useState(() => inicial ? { ...inicial, proyectos: proyectosDeJornal(inicial) } : { fullName: "", dni: "", phone: "", position: "Ayudante", salarioDia: sugerida, notas: "", status: "active", proyectos: proyectoDefault ? [proyectoDefault] : [] });
+  const proys = f.proyectos || [];
+  const ponProys = (l) => setF(p => ({ ...p, proyectos: l, proyecto: l[0] || "" }));
   const opcionesProy = proyectosJornal(proyectos);
   const [saving, setSaving] = useState(false);
   const u = (k, v) => setF(p => ({ ...p, [k]: v }));
@@ -260,13 +263,16 @@ export function JornalFormImpl({ inicial, todos, puedeTarifa, user, onGuardar, o
         <label style={{ display: "flex", flexDirection: "column", gap: 5 }}><span style={LBL}>Teléfono</span><input value={f.phone || ""} inputMode="tel" onChange={e => u("phone", e.target.value)} placeholder="9999-9999" style={CTRL} /></label>
         <label style={{ display: "flex", flexDirection: "column", gap: 5 }}><span style={LBL}>Cargo</span><input value={f.position || ""} onChange={e => u("position", e.target.value)} list="jornal-cargos" style={CTRL} />
           <datalist id="jornal-cargos">{["Ayudante", "Ayudante de concreto", "Albañil", "Armador", "Carpintero", "Soldador", "Operador", "Vigilante"].map(x => <option key={x} value={x} />)}</datalist></label>
-        <label style={{ display: "flex", flexDirection: "column", gap: 5, gridColumn: "1 / -1" }}><span style={LBL}>Proyecto donde trabaja</span>
-          <select value={f.proyecto || ""} onChange={e => u("proyecto", e.target.value)} style={CTRL}>
-            <option value="">Sin proyecto</option>
-            {opcionesProy.map(p => <option key={p.short} value={p.short}>{p.short}{p.name && p.name !== p.short ? ` · ${p.name}` : ""}</option>)}
-            {f.proyecto && !opcionesProy.some(p => p.short === f.proyecto) && <option value={f.proyecto}>{f.proyecto}</option>}
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, gridColumn: "1 / -1" }}><span style={LBL}>{proys.length > 1 ? "Proyectos donde trabaja" : "Proyecto donde trabaja"}</span>
+          {proys.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {proys.map(s => <span key={s} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 8px 6px 12px", borderRadius: 999, background: "rgba(232,118,45,.10)", color: "#A94E16", font: "700 12.5px/1.2 var(--sans)" }}>{s}
+              <button type="button" aria-label={`Quitar ${s}`} onClick={() => ponProys(proys.filter(x => x !== s))} style={{ width: 22, height: 22, borderRadius: 999, border: "none", background: "rgba(169,78,22,.14)", color: "#A94E16", cursor: "pointer", font: "700 12px/1 var(--sans)" }}>✕</button></span>)}
+          </div>}
+          <select value="" onChange={e => { const v = e.target.value; if (v && !proys.includes(v)) ponProys([...proys, v]); }} style={CTRL}>
+            <option value="">{proys.length ? "+ Agregar otro proyecto…" : "Sin proyecto · elegí uno"}</option>
+            {opcionesProy.filter(p => !proys.includes(p.short)).map(p => <option key={p.short} value={p.short}>{p.short}{p.name && p.name !== p.short ? ` · ${p.name}` : ""}</option>)}
           </select>
-          <span style={{ fontSize: 11.5, color: "#8A847D" }}>Sale solo en la asistencia de ese proyecto. Si lo movés a otro, cambiá el proyecto acá.</span></label>
+          <span style={{ fontSize: 11.5, color: "#8A847D" }}>{proys.length > 1 ? "Sale en la asistencia de los dos proyectos. Si en un mismo día lo marcan en ambos, el sistema avisa que se pagaría doble." : "Sale en la asistencia de ese proyecto. Si en el corte trabajó en dos, agregale el otro."}</span></div>
         <label style={{ display: "flex", flexDirection: "column", gap: 5 }}><span style={LBL}>Pago por día ({MONEDA}) *</span><input value={f.salarioDia} inputMode="decimal" disabled={tarifaBloqueada} onChange={e => u("salarioDia", e.target.value.replace(/[^\d.]/g, ""))} style={{ ...CTRL, fontFamily: "var(--mono)", opacity: tarifaBloqueada ? .6 : 1 }} />
           <span style={{ fontSize: 11.5, color: "#8A847D" }}>{num(f.salarioDia) > 0 ? `Hora extra: ${fmtL(valorHora(f.salarioDia))} (el día ÷ 8)` : "La hora extra sale del día ÷ 8"}{tarifaBloqueada ? " · lo cambia RRHH" : ""}</span></label>
       </div>
@@ -284,7 +290,7 @@ export function JornalFormImpl({ inicial, todos, puedeTarifa, user, onGuardar, o
     <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
       {btn("Cancelar", onClose, { disabled: saving })}
       {btn(saving ? "Guardando…" : nuevo ? "Crear jornal" : "Guardar", async () => {
-        const rec = { ...f, fullName: String(f.fullName || "").trim().replace(/\s+/g, " "), salarioDia: num(f.salarioDia) };
+        const rec = { ...f, fullName: String(f.fullName || "").trim().replace(/\s+/g, " "), salarioDia: num(f.salarioDia), proyectos: proys, proyecto: proys[0] || "" };
         const err = validarJornalero(rec, todos); if (err) return alert(err);
         setSaving(true);
         try {
@@ -310,6 +316,7 @@ function JornalDetalle({ j, puedeEditar, onEditar, onClose }) {
       <div style={{ minWidth: 0 }}>
         <div style={{ font: "800 19px/1.2 var(--display)", color: CHARCOAL }}>{j.fullName}</div>
         <div style={{ fontSize: 13, color: "#6E6862", marginTop: 3 }}>{j.position || "Jornal"} · <span style={{ fontFamily: "var(--mono)" }}>{j.dni}</span></div>
+        <div style={{ fontSize: 12.5, fontWeight: 700, color: proyectosDeJornal(j).length ? "#A94E16" : "#A39C92", marginTop: 3 }}>{textoProyectos(j) || "Sin proyecto"}</div>
         <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>{j.status === "inactive" ? <Chip c={C_GRIS}>Ya no trabaja</Chip> : <Chip c={C_VERDE}>Activo</Chip>}{tieneIdentidad(j) ? <Chip c={C_VERDE}>Identidad escaneada</Chip> : <Chip c={C_AMARILLO}>Falta identidad</Chip>}</div>
       </div>
     </div>
@@ -343,7 +350,7 @@ function TarjetaJornal({ j, onClick, i }) {
     <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", padding: "10px 14px 12px", gap: 3 }}>
       <div style={{ font: "800 14.5px/1.22 var(--display)", color: CHARCOAL }}>{j.fullName}</div>
       <div style={{ fontSize: 12, color: "#6E6862" }}>{j.position || "Jornal"}</div>
-      <div style={{ fontSize: 11.5, fontWeight: 700, color: j.proyecto ? "var(--naranja-tinta, #A94E16)" : "#A39C92", marginTop: 2 }}>{j.proyecto || "Sin proyecto"}</div>
+      <div style={{ fontSize: 11.5, fontWeight: 700, color: proyectosDeJornal(j).length ? "var(--naranja-tinta, #A94E16)" : "#A39C92", marginTop: 2 }}>{textoProyectos(j) || "Sin proyecto"}</div>
       <div style={{ flex: 1 }} />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", paddingTop: 9, borderTop: "1px solid rgba(44,42,40,.07)", gap: 6 }}>
         <span style={{ font: "600 10.5px/1 var(--mono)", color: "#8A847D" }}>{j.dni}</span>
@@ -361,7 +368,7 @@ export function FichasJornales({ q = "", rol, user, proyectos = [] }) {
   const puedeEditar = ROLES_RRHH_JORNAL.includes(rol);
   if (!lista) return <div className="gt-vidrio" style={{ padding: 30, textAlign: "center", fontSize: 13, color: "#6E6862" }}>Cargando jornales…</div>;
   const qq = q.trim().toLowerCase();
-  const base = lista.filter(j => !qq || [j.fullName, j.dni, j.position, j.phone, j.proyecto].filter(Boolean).join(" ").toLowerCase().includes(qq));
+  const base = lista.filter(j => !qq || [j.fullName, j.dni, j.position, j.phone, textoProyectos(j)].filter(Boolean).join(" ").toLowerCase().includes(qq));
   const activos = base.filter(j => j.status !== "inactive");
   const sinId = activos.filter(j => !tieneIdentidad(j));
   const vista = (filtro === "activos" ? activos : filtro === "sinid" ? sinId : base.filter(j => j.status === "inactive")).slice().sort((a, b) => String(a.fullName).localeCompare(String(b.fullName), "es"));
@@ -532,7 +539,7 @@ export function AsistenciaJornales({ user, rol, proyectos = [], onVolver }) {
     // anterior (RRHH decide quién trabaja; no hay que volver a armarla cada 2 semanas).
     const prev = docs.previo?.proyectos?.[short];
     const nube = docs.corte.proyectos?.[short] || (prev?.jornaleros?.length ? (() => {
-      const ids = prev.jornaleros.filter(id => { const fj = (jornaleros || []).find(j => j.id === id); return fj?.status !== "inactive" && (!fj?.proyecto || fj.proyecto === short); });
+      const ids = prev.jornaleros.filter(id => { const fj = (jornaleros || []).find(j => j.id === id); return fj?.status !== "inactive" && (!proyectosDeJornal(fj).length || trabajaEnProyecto(fj, short)); });
       return { ...proyectoVacio(), jornaleros: ids, tarifas: Object.fromEntries(ids.filter(id => prev.tarifas?.[id] != null).map(id => [id, prev.tarifas[id]])) };
     })() : proyectoVacio());
     const dr = leerDraft(draftKey(corte.id, short));
@@ -546,7 +553,7 @@ export function AsistenciaJornales({ user, rol, proyectos = [], onVolver }) {
   useEffect(() => {
     if (!short || !jornaleros || !docs.corte) return;
     const enLista = new Set(local.jornaleros || []);
-    const faltan = jornaleros.filter(j => j.status !== "inactive" && j.proyecto === short && !enLista.has(j.id) && !quitadosRef.current.has(`${corte.id}|${short}|${j.id}`)).map(j => j.id);
+    const faltan = jornaleros.filter(j => j.status !== "inactive" && trabajaEnProyecto(j, short) && !enLista.has(j.id) && !quitadosRef.current.has(`${corte.id}|${short}|${j.id}`)).map(j => j.id);
     if (faltan.length) agregar(faltan);
   }, [short, jornaleros, base, docs.corte]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -562,7 +569,7 @@ export function AsistenciaJornales({ user, rol, proyectos = [], onVolver }) {
       const k = `${corte.id}|${short}|${id}|${f}`;
       if (!d.ent || f > hoy || sembradosRef.current.has(k)) return;
       if (d.proyecto && d.proyecto !== short) return;
-      if (!d.proyecto && ficha(id)?.proyecto !== short) return;
+      if (!d.proyecto && !trabajaEnProyecto(ficha(id), short)) return;
       sembradosRef.current.add(k);
       if (local.dias?.[id]?.[f] === undefined) pon.push([id, f]);
     }));
@@ -701,7 +708,7 @@ export function AsistenciaJornales({ user, rol, proyectos = [], onVolver }) {
     const vierPrevio = diasDelCorte(corteAnterior(corte))[13];
     Object.entries(docs.previo?.proyectos || {}).forEach(([s, p]) => { if (Object.values(p.he || {}).some(m => num(m?.[vierPrevio]) > 0)) shorts.add(s); });
     const porFicha = {};
-    (jornaleros || []).filter(j => j.status !== "inactive" && j.proyecto).forEach(j => { (porFicha[j.proyecto] = porFicha[j.proyecto] || []).push(j.id); });
+    (jornaleros || []).filter(j => j.status !== "inactive").forEach(j => proyectosDeJornal(j).forEach(s => { (porFicha[s] = porFicha[s] || []).push(j.id); }));
     Object.keys(porFicha).forEach(s => shorts.add(s));
     const filas = [...shorts].filter(s => esRRHH || soloVer || misProyectos.has(s)).map(s => {
       const guardado = docs.corte?.proyectos?.[s];

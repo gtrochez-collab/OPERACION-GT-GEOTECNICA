@@ -48,6 +48,7 @@ export const ICO = {
   casco: <><path d="M2.5 17.5h19" /><path d="M4.5 17.5V15a7.5 7.5 0 0115 0v2.5" /><path d="M10 8V5.2h4V8" /><path d="M8.2 9.2l.8 4.3M15.8 9.2l-.8 4.3" /></>,
   tablet: <><rect x="5" y="3" width="14" height="18" rx="2.5" /><path d="M10.5 18h3" /><circle cx="12" cy="9.5" r="2" /><path d="M8.5 14.5c.8-1.4 2-2 3.5-2s2.7.6 3.5 2" /></>,
   flecha: <path d="M9 6l6 6-6 6" />,
+  evaluar: <><path d="M9 4h6a1 1 0 011 1v1H8V5a1 1 0 011-1z" /><path d="M8 5H6.5A1.5 1.5 0 005 6.5v13A1.5 1.5 0 006.5 21h11a1.5 1.5 0 001.5-1.5v-13A1.5 1.5 0 0017.5 5H16" /><path d="M8.5 12.5l2 2 4-4.5" /><path d="M8.5 17.5h7" /></>,
   atras: <path d="M15 6l-6 6 6 6" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   x: <path d="M6 6l12 12M18 6L6 18" />,
@@ -231,7 +232,7 @@ export function SolicitudFormImpl({ tipoInicial = "vacaciones", emps, jornaleros
   const u = (k, v) => setF(p => ({ ...p, [k]: v }));
   const activos = useMemo(() => (emps || []).filter(e => e.status !== "inactive").sort((a, b) => String(a.fullName).localeCompare(String(b.fullName), "es")), [emps]);
   // 8-dic-2026 (Gerson): en "Reportar un problema" también se puede elegir a un JORNAL (hr-jornaleros).
-  const jornalesActivos = useMemo(() => (jornaleros || []).filter(j => j && j.status !== "inactive").map(j => ({ id: j.id, fullName: j.fullName, position: j.position || "Jornal", company: j.company || "", proyecto: j.proyecto || "", jornal: true })), [jornaleros]);
+  const jornalesActivos = useMemo(() => (jornaleros || []).filter(j => j && j.status !== "inactive").map(j => ({ id: j.id, fullName: j.fullName, position: j.position || "Jornal", company: j.company || "", proyecto: (Array.isArray(j.proyectos) && j.proyectos.length ? j.proyectos : [j.proyecto]).filter(Boolean).join(" · "), jornal: true })), [jornaleros]);
   const conJornales = f.tipo === "reporte";
   const emp = f.jornal ? jornalesActivos.find(j => j.id === f.empId) || null : activos.find(e => e.id === f.empId) || (emps || []).find(e => e.id === f.empId) || null;
   const qn = q.trim().toLowerCase();
@@ -430,7 +431,7 @@ function MiAsistencia({ emp, gcTardies, hoy, leerMarcas, noMarca }) {
 // props: user {username, nombre, rol, empId}, yo (ficha vinculada o null),
 // emps, vacs, solicitudes, fotoDe(emp), gcTardies, leerMarcas, onNueva(tipo),
 // onAbrir(sol), onVincular(empId), elegirFicha (cuando no se encontró)
-export function PortalRRHH({ user, yo, emps, vacs, lvs, cons = [], solicitudes, fotoDe, gcTardies, leerMarcas, onNueva, onAbrir, onVincular, vinculoEstado, onAsistenciaCampo }) {
+export function PortalRRHH({ user, yo, emps, vacs, lvs, cons = [], solicitudes, fotoDe, gcTardies, leerMarcas, onNueva, onAbrir, onVincular, vinculoEstado, onAsistenciaCampo, onEvaluar, evaluarPendientes = 0, evaluarHasta = "" }) {
   const isMobile = useIsMobile();
   const hoy = hoyISO();
   const [vista, setVista] = useState("inicio");   // inicio | asistencia
@@ -538,6 +539,10 @@ export function PortalRRHH({ user, yo, emps, vacs, lvs, cons = [], solicitudes, 
         </div>
         {enTramite.length > 0 ? <Chip c={C_NARANJA}>{enTramite.length} en trámite</Chip> : <Chip c={C_GRIS}>Al día</Chip>}
       </div> : perfil}
+      {onEvaluar && <>
+        <div className="gm-encab">Mi equipo</div>
+        <div className="gm-grupo">{item(ICO.evaluar, "Evaluar a mi equipo", evaluarPendientes ? `Te faltan ${evaluarPendientes}${evaluarHasta ? ` · hasta el ${evaluarHasta}` : ""}` : "Evaluación de desempeño del cierre de año", onEvaluar, evaluarPendientes)}</div>
+      </>}
       {onAsistenciaCampo && <>
         <div className="gm-encab">Campo</div>
         <div className="gm-grupo">{item(ICO.casco, "Asistencia de campo", esSV ? "Contratistas: días de servicio y horas extra" : "Jornales: quién vino y sus horas extra", onAsistenciaCampo)}</div>
@@ -570,6 +575,12 @@ export function PortalRRHH({ user, yo, emps, vacs, lvs, cons = [], solicitudes, 
         {tarjeta(ICO.constancia, "Constancias", yo ? "De trabajo o laboral, en PDF · ver las emitidas y pedir" : "De trabajo o laboral, en PDF", () => yo ? setVista("constancias") : onNueva("constancia"), { grande: true })}
       </div>
     </div>
+    {onEvaluar && <div className="gt-vidrio gt-vidrio-hover" role="button" tabIndex={0} onClick={onEvaluar} onKeyDown={e => { if (e.key === "Enter") onEvaluar(); }} style={{ padding: "16px 20px", display: "flex", alignItems: "center", gap: 14, cursor: "pointer" }}>
+      <div style={{ width: 46, height: 46, borderRadius: 15, background: "rgba(232,118,45,.12)", color: "var(--naranja-tinta)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Ico d={ICO.evaluar} size={24} /></div>
+      <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "800 16px/1.2 var(--display)", color: CHARCOAL }}>Evaluar a mi equipo</div><div style={{ fontSize: 12.5, color: "#6E6862", marginTop: 3 }}>{evaluarPendientes ? `Evaluación de desempeño del cierre de año · te faltan ${evaluarPendientes}${evaluarHasta ? `, a más tardar el ${evaluarHasta}` : ""}` : "Evaluación de desempeño del cierre de año"}</div></div>
+      {evaluarPendientes > 0 && <span style={{ minWidth: 24, height: 24, padding: "0 8px", borderRadius: 999, background: "#E8762D", color: "#fff", font: "800 12.5px/24px var(--sans)", textAlign: "center", boxSizing: "border-box" }}>{evaluarPendientes}</span>}
+      <Ico d={ICO.flecha} size={18} color="#A39C92" />
+    </div>}
     {onAsistenciaCampo && <div className="gt-vidrio gt-vidrio-hover" role="button" tabIndex={0} onClick={onAsistenciaCampo} onKeyDown={e => { if (e.key === "Enter") onAsistenciaCampo(); }} style={{ padding: "16px 20px", display: "flex", alignItems: "center", gap: 14, cursor: "pointer" }}>
       <div style={{ width: 46, height: 46, borderRadius: 15, background: "rgba(232,118,45,.12)", color: "var(--naranja-tinta)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Ico d={ICO.casco} size={24} /></div>
       <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "800 16px/1.2 var(--display)", color: CHARCOAL }}>Asistencia de campo</div><div style={{ fontSize: 12.5, color: "#6E6862", marginTop: 3 }}>{esSV ? "Contratistas de servicios: marcá los días de servicio y las horas extra de la quincena" : "Jornales: marcá quién vino cada día y sus horas extra; el sistema arma la solicitud de pago del corte"}</div></div>
