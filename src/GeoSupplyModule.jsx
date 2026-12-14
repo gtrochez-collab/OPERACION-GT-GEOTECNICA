@@ -66,7 +66,7 @@ const rolSupply = (userRole) => (
   userRole === "admin" ? "coordinador"
     : userRole === "residente" ? "residente"
     : userRole === "logistica" ? "almacen"
-    : userRole === "asistente_compras" ? "compras"
+    : (userRole === "asistente_compras" || userRole === "recepcion") ? "compras"   // Jorge (recepcion) = mismo acceso que Ana (14-dic-2026)
     : (userRole === "costos" || userRole === "compras_ops" || userRole === "tesoreria") ? "finanzas"
     : userRole === "gerencia" ? "gerencia"
     : userRole === "planificacion" ? "planificacion"

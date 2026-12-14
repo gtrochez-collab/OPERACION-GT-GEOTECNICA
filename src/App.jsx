@@ -74,7 +74,7 @@ const MODULES = [
     icon: "📦",
     desc: "Solicitudes de material: del residente a la aprobación.",
     accent: "#C75F1F",
-    roles: ["admin", "residente", "logistica", "asistente_compras", "costos", "compras_ops", "tesoreria", "gerencia", "planificacion"],
+    roles: ["admin", "residente", "logistica", "asistente_compras", "recepcion", "costos", "compras_ops", "tesoreria", "gerencia", "planificacion"],   // recepcion = Jorge: mismo acceso que Ana (14-dic-2026)
   },
   {
     // GeoInventory (13-oct-2026): inventario, ubicaciones y herramientas.

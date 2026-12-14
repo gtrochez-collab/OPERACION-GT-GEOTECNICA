@@ -886,7 +886,8 @@ export const contarPendientes = ({ solicitudes = [], cotizaciones = [], rol, use
   switch (rol) {
     case "admin":             return n.alertas + n.cotizacionesPorAprobar;
     case "logistica":         return n.almacen;
-    case "asistente_compras": return n.porCotizar + n.devueltas;
+    case "asistente_compras":
+    case "recepcion": return n.porCotizar + n.devueltas;
     case "residente":         return n.misAbiertas;
     default:                  return 0;
   }

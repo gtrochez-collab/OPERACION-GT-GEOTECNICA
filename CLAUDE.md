@@ -3205,3 +3205,5 @@ cierra al recargar y GeoTeam → Accesos no deja recrear ese usuario).
   hacer `{...(purchase.delivery||{}), entregaDirecta:true, arrivalAt, ...}`
   y NO pisar `fichaFile`/`fichaUploadedAt` si ya estaban. Pendiente de
   confirmar con más casos si es un patrón o fue aislado.
+
+**Jorge en GeoSupply = igual que Ana (14-dic-2026, Gerson: "mismo acceso que Ana, igualito")**: el rol `recepcion` (solo Jorge Castellanos, `jorge` en users.js) entra a GeoSupply (MODULES en App.jsx), `rolSupply` lo trata como `"compras"` (mismas pestañas y permisos que Ana: cotizar, devueltas, etc.) y `contarPendientes` le cuenta lo mismo que a `asistente_compras` en el circulito del panel.
