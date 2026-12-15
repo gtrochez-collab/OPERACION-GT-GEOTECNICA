@@ -14,7 +14,7 @@ import { MONEDA, DOC_ID } from "./operacion.js";
 import { eventualSV } from "./planilla-sv.js";
 import { safeDynamicImport } from "./lazyLoad.js";
 import { PDF_TEMA, RP, pdfPie, pdfKpi, cargarImagen, LOGO_EMPRESA, pdfElaborado, textoElaborado } from "./reporte-estilo.js";
-import { totalesLinea, resumenPlanilla, nombreQuincena, rangoQuincena, etiquetaCorta, mesLargo, GRUPOS_CT, METODOS_PAGO, notaAutomatica, diasMostrados, gruposPlanilla } from "./planilla-calc.js";
+import { totalesLinea, resumenPlanilla, nombreQuincena, rangoQuincena, etiquetaCorta, mesLargo, GRUPOS_CT, METODOS_PAGO, notaAutomatica, diasMostrados, gruposPlanilla, lineasSalario } from "./planilla-calc.js";
 
 const CARBON = PDF_TEMA.carbon, GRIS = PDF_TEMA.texto2, GRIS_FAINT = PDF_TEMA.texto3, FONDO = PDF_TEMA.fondo;
 const TINTE = PDF_TEMA.tinte, NARANJA_TEXTO = PDF_TEMA.naranjaTexto, LINEA = PDF_TEMA.linea, LINEA_FUERTE = PDF_TEMA.lineaFuerte, ROJO = PDF_TEMA.rojo;
@@ -262,7 +262,7 @@ export const construirPlanillaPDF = async ({ empresa, periodo, quincena, lines, 
       });
       return h;
     };
-    const grupos = gruposPlanilla(esHe ? conHe : lines);
+    const grupos = gruposPlanilla(esHe ? conHe : lineasSalario(lines));
     const sumaG = (rows) => rows.reduce((a2, l) => a2 + (esHe ? l.he.monto : (totalesLinea(l).netoX ?? totalesLinea(l).neto)), 0);
     const porMet = METODOS_PAGO.filter(([k]) => (esHe ? res.hePorMetodo : res.porMetodo)[k]?.n).map(([k, lab]) => { const g = (esHe ? res.hePorMetodo : res.porMetodo)[k]; return [`${lab} (${g.n})`, Lsiempre(esHe ? g.monto : g.neto)]; });
     cajaP(M + 4, "Por tipo de contrato", grupos.map(g => [`${g.label} (${g.rows.length})`, Lsiempre(sumaG(g.rows))]));
@@ -333,7 +333,7 @@ export const construirPlanillaPDF = async ({ empresa, periodo, quincena, lines, 
     P.dc(LINEA_FUERTE); doc.setLineWidth(0.25); doc.line(M, ctx.y + 6.5, PW - M, ctx.y + 6.5);
     ctx.y += 6.5;
   };
-  gruposPlanilla(lines).forEach(({ k: gk, label, rows }) => {
+  gruposPlanilla(lineasSalario(lines)).forEach(({ k: gk, label, rows }) => {
     if (!sv) usarCols(gk === "hon_q" ? colsHonPdf() : columnas(ley));  // honorarios mensuales: su ISR lo pone Gerson a mano (no es el 12.5 %)
     const g = { neto: Math.round(rows.reduce((a, l) => { const t = totalesLinea(l); return a + (t.netoX ?? t.neto); }, 0) * 100 + 1e-6) / 100 };
     // Un grupo que cabe entero en una hoja no se parte (29-oct-2026, Gerson:
@@ -875,8 +875,8 @@ export const construirPlanillaExcel = async ({ empresa, periodo, quincena, lines
   // Una hoja = columnas + grupos. "Planilla" lleva permanentes y temporales;
   // "Honorarios" va en su PROPIA hoja (así la arma la Lic. Carolina), con los
   // de pago quincenal y los de pago mensual por separado.
-  const grupos = gruposPlanilla(lines);
-  const linesSal = lines.filter(l => l.ct !== "honorarios"), linesHon = lines.filter(l => l.ct === "honorarios");
+  const grupos = gruposPlanilla(lineasSalario(lines));
+  const linesSal = lineasSalario(lines).filter(l => l.ct !== "honorarios"), linesHon = lines.filter(l => l.ct === "honorarios");
   const netoDe = (ls) => Math.round(ls.reduce((a, l) => a + totalesLinea(l).neto, 0) * 100) / 100;
   const armarHoja = (nombreHoja, subtitulo, colsBase, gruposHoja, { cierre = false, ocultarLey = false } = {}) => {
   const COLS = colsBase.map(c => ({ ...c }));

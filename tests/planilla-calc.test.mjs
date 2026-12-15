@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   diasDeQuincena, quincenaAnterior, quincenaSiguiente, nombreQuincena, rangoQuincena,
   calcRAP, deduccionesLey, asistenciaDe, horasExtrasDe, armarLinea, totalesLinea,
-  lineaParaGuardar, resumenPlanilla, entraEnPlanilla, IHSS_CUOTA, notaAutomatica, rachaIncapAlCierre,
+  lineaParaGuardar, resumenPlanilla, entraEnPlanilla, IHSS_CUOTA, notaAutomatica, rachaIncapAlCierre, armarLineaSoloHe, lineasSalario,
 } from "../src/planilla-calc.js";
 
 const emp = (over = {}) => ({ id: "e1", fullName: "Edgar Joel Izcano Paz", company: "geotecnica", contractType: "permanent", salary: 30000, bonificacion: 5000, status: "active", startDate: "2025-01-01", ...over });
@@ -227,4 +227,14 @@ test("baja con los días ya pagados en la liquidación: no entra en la planilla"
   assert.equal(entraEnPlanilla(e, "2026-12", "1Q"), true);
   assert.equal(entraEnPlanilla({ ...e, pagadoEnLiquidacion: true }, "2026-12", "1Q"), false);
   assert.equal(entraEnPlanilla({ ...e, status: "active", pagadoEnLiquidacion: true }, "2026-12", "1Q"), true);
+});
+
+test("solo horas extras: se fue con liquidación pero se le deben HE de la quincena anterior", () => {
+  const e = emp({ id: "le", status: "inactive", endDate: "2026-12-08", pagadoEnLiquidacion: true, contractType: "temporary", salary: 18000, metodoPago: "cheque" });
+  const he = horasExtrasDe({ periodo: "2026-11", quincena: "2Q", hours: { "le-16": { b1: 14 } } }, "le", 18000 / 240);
+  const a = emp(), la = armarLinea({ emp: a, periodo: "2026-12", quincena: "1Q", asistencia: asistenciaDe(a, "2026-12", "1Q", {}) });
+  const sin = resumenPlanilla([la]), con = resumenPlanilla([la, lineaParaGuardar(armarLineaSoloHe({ emp: e, periodo: "2026-12", quincena: "1Q", he }))]);
+  assert.equal(con.personas, 1); assert.equal(con.neto, sin.neto); assert.deepEqual(con.porGrupo, sin.porGrupo); assert.deepEqual(con.porMetodo, sin.porMetodo);
+  assert.equal(con.he, 1312.5); assert.equal(con.hePersonas, 1); assert.equal(con.hePorMetodo.cheque.monto, 1312.5);
+  assert.equal(lineasSalario([la, { soloHe: true }]).length, 1);
 });

@@ -326,6 +326,29 @@ export const armarLinea = ({ emp, periodo, quincena, asistencia, he = null, bono
   };
 };
 
+/**
+ * Línea de SOLO HORAS EXTRAS (15-dic-2026, Gerson — caso Luis Elías): la persona
+ * ya se fue y su salario se le pagó en la liquidación, pero le quedaron horas
+ * extras de la quincena anterior. Sale SOLO en la planilla de horas extras:
+ * `soloHe` la saca de la de salarios (conteo, tablas, PDF y Excel).
+ */
+export const armarLineaSoloHe = ({ emp, periodo, quincena, he, baseProj = "" }) => ({
+  id: `${emp.id}-${periodo}-${quincena}`,
+  eid: emp.id, name: emp.fullName, pos: emp.position || "", dni: emp.dni || "", fc: emp.startDate || "",
+  baja: emp.status === "inactive" && emp.endDate ? emp.endDate : "",
+  ct: emp.contractType, company: emp.company, grupo: grupoDe(emp.company, emp.contractType),
+  proj: baseProj, projDays: {},
+  metodoPago: emp.metodoPago || "transferencia",
+  sb: num(emp.salary), bn: 0, sd: r2(num(emp.salary) / 30),
+  totalDays: 0, diasEfectivos: 0, diasFueraRango: 0, diasPresente: 0, diasPresenteEfectivo: 0,
+  diasNSP: 0, diasIncap: 0, diasIncapIhss: 0, diasVac: 0, domTrab: 0, domTrabTriple: 0, ferTrab: 0, tardes: 0, horasTarde: 0,
+  ordinario: 0, descuentoNSP: 0, descuentoHoras: 0, descuentoIncap: 0, bq: 0, bonoDomingo: 0, bonoFeriado: 0,
+  he, soloHe: true, extras: [], aplicaLey: false, isr: 0, ihss: 0, rap: 0, coop: 0,
+  nota: "", payrollVersion: PLANILLA_VERSION,
+});
+/** Las líneas de la planilla de SALARIOS (sin las de solo horas extras). */
+export const lineasSalario = (lines) => (lines || []).filter(l => !l.soloHe);
+
 // ── EL SALVADOR (13-nov-2026) ─────────────────────────────────────────────
 // Misma línea, otras reglas (planilla-sv.js): ISSS + AFP + ISR CADA quincena
 // sobre el salario cotizable, recargo de vacación y horas extras de la MISMA
@@ -442,7 +465,7 @@ export const lineaParaGuardar = (l0) => {
 
 /** Resumen de toda la planilla. */
 export const resumenPlanilla = (lines) => {
-  const out = { personas: lines.length, ordinario: 0, ingresos: 0, deducciones: 0, he: 0, heHrs: 0, hePersonas: 0, neto: 0, salarios: 0, nsp: 0, porGrupo: {}, porMetodo: {}, hePorMetodo: {}, porProyecto: {}, eventual: 0, eventualIsr: 0, eventualLiquido: 0, eventualPersonas: 0 };
+  const out = { personas: lineasSalario(lines).length, ordinario: 0, ingresos: 0, deducciones: 0, he: 0, heHrs: 0, hePersonas: 0, neto: 0, salarios: 0, nsp: 0, porGrupo: {}, porMetodo: {}, hePorMetodo: {}, porProyecto: {}, eventual: 0, eventualIsr: 0, eventualLiquido: 0, eventualPersonas: 0 };
   GRUPOS_CT.forEach(([k, label]) => { out.porGrupo[k] = { label, n: 0, neto: 0 }; });
   METODOS_PAGO.forEach(([k, label]) => { out.porMetodo[k] = { label, n: 0, neto: 0 }; });
   lines.forEach(l => {
@@ -456,6 +479,7 @@ export const resumenPlanilla = (lines) => {
       const hm = out.hePorMetodo[hk] || (out.hePorMetodo[hk] = { n: 0, monto: 0 });
       hm.n++; hm.monto += t.heMonto;
     }
+    if (l.soloHe) return;
     const g = out.porGrupo[l.ct] || (out.porGrupo[l.ct] = { label: l.ct, n: 0, neto: 0 });
     g.n++; g.neto += t.netoX ?? t.neto;
     const mk = l.metodoPago || "transferencia";

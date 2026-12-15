@@ -1201,6 +1201,7 @@ prueba sin limpiarlos después. Verificaciones destructivas: usar períodos dumm
   3,000, Nacho 1,019 vs 1,000, Teófilo 1,980 vs 2,000, coop Nelson 1,056 vs
   1,294.50, Mauro salario 0 vs 54,000; honorarios mensuales según ella:
   Arturo, Gustavo, Mauro, Melissa y Oscar.
+  **SOLO HORAS EXTRAS (15-dic-2026, Gerson — caso Luis Elías)**: quien se fue con `pagadoEnLiquidacion` no entra en la planilla, pero si se le deben HE de la quincena anterior va una línea `soloHe: true` (`armarLineaSoloHe` en planilla-calc): cuenta SOLO en la planilla de horas extras; `lineasSalario(lines)` la saca de la de salarios (conteo, editor, PDF, Excel) y "Releer asistencia" la conserva con las HE frescas. NO se agrega sola (la liquidación podría ya incluir esas HE): hoy se pone por REST cuando Gerson lo confirma.
   **VOUCHERS / comprobantes de pago (9-nov-2026, Gerson)**: `src/voucher-pdf.js`
   (`descargarVouchers`, jsPDF carta vertical, UNO por colaborador y por hoja,
   estilo único de reportes: logo de la empresa, tarjeta del colaborador, 4

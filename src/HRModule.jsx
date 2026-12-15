@@ -17,7 +17,7 @@ import { USERS, ROLE_LABEL, ROLES_ASIGNABLES, USUARIOS_DE_BAJA } from "./users.j
 import { estadoLabel as estadoLabelInv, categoriaDe as categoriaInv } from "./geoinventory-calc.js";
 // Planilla (16-oct-2026): lógica pura + PDF/Excel.
 import { eventualSV } from "./planilla-sv.js";
-import { diasDeQuincena, quincenaAnterior as quincenaAnteriorPl, quincenaSiguiente, nombreQuincena, rangoQuincena, etiquetaCorta, asistenciaDe, rachaIncapAlCierre, sumarAsistencias, esHonorarioMensual, horasExtrasDe, armarLinea, conLeySV, totalesLinea, lineaParaGuardar, resumenPlanilla, entraEnPlanilla, diasMostrados, lineasConHe, GRUPOS_CT, METODOS_PAGO, lineasVoucher, modalidadDe } from "./planilla-calc.js";
+import { diasDeQuincena, quincenaAnterior as quincenaAnteriorPl, quincenaSiguiente, nombreQuincena, rangoQuincena, etiquetaCorta, asistenciaDe, rachaIncapAlCierre, sumarAsistencias, esHonorarioMensual, horasExtrasDe, armarLinea, conLeySV, totalesLinea, lineaParaGuardar, resumenPlanilla, entraEnPlanilla, diasMostrados, lineasConHe, lineasSalario, GRUPOS_CT, METODOS_PAGO, lineasVoucher, modalidadDe } from "./planilla-calc.js";
 import { exportarPlanillaPDF, exportarPlanillaExcel } from "./planilla-export.js";
 import { descargarVouchers } from "./voucher-pdf.js";
 // Hub de RRHH (20-oct-2026): portal "Mi RRHH" de cada colaborador + bandeja de
@@ -4542,6 +4542,9 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
       if (!g) return;
       const prev = Object.fromEntries((d.lines || []).map(l => [l.eid, l]));
       g.lines = g.lines.map(l => { const p = prev[l.eid]; if (!p) return l; if (l.pais === "sv") return conLeySV({ ...l, extras: p.extras || [], nota: p.nota || "", metodoPago: p.metodoPago || l.metodoPago, heSV: p.heSV || l.heSV, vacacion: p.vacacionManual ? p.vacacion : l.vacacion, vacacionManual: !!p.vacacionManual, eventual: p.eventualManual ? p.eventual : l.eventual, eventualManual: !!p.eventualManual }); return { ...l, extras: p.extras || [], nota: p.nota || "", isr: l.aplicaLey ? (p.isr ?? l.isr) : l.isr, metodoPago: p.metodoPago || l.metodoPago }; });
+      // Solo horas extras (ya se fue, su salario fue en la liquidación): se conserva con las HE frescas.
+      const heSheet = che.find(h => g.heDe && h.periodo === g.heDe.periodo && h.quincena === g.heDe.quincena) || null;
+      (d.lines || []).filter(l => l.soloHe && !g.lines.some(x => x.eid === l.eid)).forEach(l => { const e = emps.find(x => x.id === l.eid); const he = e && horasExtrasDe(heSheet, l.eid, heHoraBase(e)); if (he) g.lines.push({ ...l, he }); });
       setPayDraft({ ...d, ...g });
     } finally { setPayBusy(false); }
   };
@@ -4553,7 +4556,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
     const d = payDraft; if (!d) return false;
     const r = resumenPlanilla(d.lines);
     const at = new Date().toISOString();
-    const rec = { ...d, estado, lines: d.lines.map(lineaParaGuardar), total: r.neto, totalHe: r.he, ...(r.eventual ? { totalEventual: r.eventualLiquido } : {}), count: d.lines.length, updatedAt: at, updatedBy: userName, ...(estado === "publicada" && d.estado !== "publicada" ? { publicadaAt: at, publicadaPor: userName } : {}) };
+    const rec = { ...d, estado, lines: d.lines.map(lineaParaGuardar), total: r.neto, totalHe: r.he, ...(r.eventual ? { totalEventual: r.eventualLiquido } : {}), count: r.personas, updatedAt: at, updatedBy: userName, ...(estado === "publicada" && d.estado !== "publicada" ? { publicadaAt: at, publicadaPor: userName } : {}) };
     delete rec.tardesPend;
     setPayBusy(true);
     try {
@@ -4859,7 +4862,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
     const ley = d.quincena === "2Q";
     const editable = puedePlanilla;
     const q = payQ.trim().toLowerCase();
-    const visibles = d.lines.filter(l => (payGrupo === "todos" || l.ct === payGrupo) && (!q || `${l.name} ${l.pos} ${l.dni}`.toLowerCase().includes(q)));
+    const visibles = lineasSalario(d.lines).filter(l => (payGrupo === "todos" || l.ct === payGrupo) && (!q || `${l.name} ${l.pos} ${l.dni}`.toLowerCase().includes(q)));
     const todosAbiertos = visibles.length > 0 && visibles.every(l => payAbiertos[l.id]);
     const toggle = (id) => setPayAbiertos(p => { const n = { ...p }; if (n[id]) delete n[id]; else n[id] = true; return n; });
     const tile = (lab, val, destacar) => <div className="gt-vidrio" style={{ padding: "12px 16px", minWidth: 0, background: destacar ? "linear-gradient(165deg, rgba(232,118,45,.95), rgba(199,95,31,.95))" : undefined, color: destacar ? "#fff" : CHARCOAL }}>
@@ -5067,7 +5070,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A39C92" strokeWidth="2" strokeLinecap="round" style={{ position: "absolute", left: 13, top: "50%", transform: "translateY(-50%)" }} aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input type="search" value={payQ} onChange={e => setPayQ(e.target.value)} placeholder="Buscar colaborador" style={{ ...PAY_IN, width: "100%", textAlign: "left", fontWeight: 500, paddingLeft: 38 }} />
         </div>
-        {pista([["todos", `Todos ${d.lines.length}`], ...GRUPOS_CT.filter(([k]) => d.lines.some(l => l.ct === k)).map(([k, lab]) => [k, `${lab} ${d.lines.filter(l => l.ct === k).length}`])].map(([k, label]) => ({ k, label, on: payGrupo === k, onClick: () => setPayGrupo(k) })))}
+        {pista([["todos", `Todos ${res.personas}`], ...GRUPOS_CT.filter(([k]) => lineasSalario(d.lines).some(l => l.ct === k)).map(([k, lab]) => [k, `${lab} ${lineasSalario(d.lines).filter(l => l.ct === k).length}`])].map(([k, label]) => ({ k, label, on: payGrupo === k, onClick: () => setPayGrupo(k) })))}
         {visibles.length > 1 && <span role="button" onClick={() => setPayAbiertos(todosAbiertos ? {} : Object.fromEntries(visibles.map(l => [l.id, true])))} style={{ padding: "8px 12px", borderRadius: 999, font: "600 12.5px/1 var(--sans)", color: "#5C5853", cursor: "pointer" }}>{todosAbiertos ? "Compactar todo" : "Expandir todo"}</span>}
       </div>
 
