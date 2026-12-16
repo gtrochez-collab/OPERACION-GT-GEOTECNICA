@@ -29,6 +29,7 @@ import { esSV, OPERACION, MONEDA } from "./operacion.js";
 import { safeDynamicImport } from "./lazyLoad.js";
 import { Modal, Chip, C_GRIS, C_VERDE, C_AMARILLO, C_NARANJA, ORANGE, ORANGE_DARK, CHARCOAL, uid, useIsMobile } from "./geocost-ui.jsx";
 import { VisorArchivo } from "./visor-archivo.jsx";
+import { aplicarCampos, formatoTelefono, CAMPOS_JORNAL_CAMPO } from "./ficha-campo-calc.js";
 import { USERS, ROLE_LABEL, USUARIOS_DE_BAJA } from "./users.js";
 import { admiteSolicitudes } from "./projects.js";
 import { esFeriado, nombreFeriado } from "./holidays.js";
@@ -143,7 +144,19 @@ export function useJornaleros() {
     } catch { setLista(next); }
     return true;
   }, []);
-  return { lista, error, cargar, guardar };
+  // Guarda SOLO los campos que se completan en campo, sobre la ficha fresca.
+  const guardarCampos = useCallback(async (id, campos, por) => {
+    try {
+      const next = aplicarCampos(await store.getCloud(KEY_JORNALEROS), id, campos, CAMPOS_JORNAL_CAMPO);
+      if (!next) { alert("No encontré esa ficha en la nube: no se guardó. Tocá ↻."); return false; }
+      const at = new Date().toISOString();
+      const conFirma = next.map(x => x.id === id ? { ...x, updatedAt: at, updatedBy: por } : x);
+      if (!(await store.set(KEY_JORNALEROS, conFirma))) { alert("No se pudo guardar en la nube. Probá otra vez."); return false; }
+      setLista(conFirma);
+      return true;
+    } catch { alert("No hay señal: no se guardó. Probá otra vez."); return false; }
+  }, []);
+  return { lista, error, cargar, guardar, guardarCampos };
 }
 
 // ── Responsables por proyecto (quién lleva la asistencia de sus jornales) ──
@@ -208,7 +221,7 @@ async function girarFoto(fileId, dataUrl, grados) {
   cacheFotos.set(fileId, nuevo);
   return nuevo;
 }
-function CampoFoto({ titulo, sub, valor, onCambio, MAX, accept = "image/*", capture, alto = 110, girable = false }) {
+export function CampoFoto({ titulo, sub, valor, onCambio, MAX, accept = "image/*", capture, alto = 110, girable = false }) {
   const [subiendo, setSubiendo] = useState(false);
   const [girada, setGirada] = useState(null);       // la foto ya girada (mientras el cache se pone al día)
   const [deLado, setDeLado] = useState(false);
@@ -303,6 +316,41 @@ export function JornalFormImpl({ inicial, todos, puedeTarifa, user, onGuardar, o
   </div>;
 }
 
+// Jorge en los proyectos: foto, identidad y teléfono. Sin pago ni proyecto.
+function JornalCampoImpl({ j, todos, onGuardar, onClose }) {
+  const isMobile = useIsMobile();
+  const [f, setF] = useState(() => ({ photo: j.photo, dni: j.dni || "", phone: j.phone || "", dniFrente: j.dniFrente, dniReverso: j.dniReverso }));
+  const [saving, setSaving] = useState(false);
+  const u = (k, v) => setF(p => ({ ...p, [k]: v }));
+  const guardar = async () => {
+    const campos = Object.fromEntries(CAMPOS_JORNAL_CAMPO.filter(k => JSON.stringify(f[k] || "") !== JSON.stringify(j[k] || "")).map(k => [k, f[k]]));
+    if (!Object.keys(campos).length) return onClose();
+    if ("dni" in campos) { const err = validarJornalero({ ...j, dni: f.dni }, todos); if (err) return alert(err); }
+    if (campos.phone && campos.phone.replace(/\D/g, "").length < 8) return alert("El teléfono lleva al menos 8 dígitos.");
+    setSaving(true);
+    try { if (await onGuardar(j.id, campos)) onClose(); } finally { setSaving(false); }
+  };
+  return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "120px minmax(0,1fr)", gap: 16, alignItems: "center" }}>
+      <CampoFoto titulo="Foto" sub="Tomar o subir" valor={f.photo} onCambio={(v) => u("photo", v)} MAX={600} alto={130} />
+      <div style={{ minWidth: 0 }}>
+        <div style={{ font: "800 18px/1.25 var(--display)", color: CHARCOAL }}>{j.fullName}</div>
+        <div style={{ fontSize: 13, color: "#6E6862", marginTop: 4 }}>{j.position || "Jornal"}</div>
+        <div style={{ fontSize: 12.5, fontWeight: 700, color: "#A94E16", marginTop: 4 }}>{textoProyectos(j) || "Sin proyecto"}</div>
+      </div>
+    </div>
+    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0,1fr)" : "minmax(0,1fr) minmax(0,1fr)", gap: 10 }}>
+      <label style={{ display: "flex", flexDirection: "column", gap: 5 }}><span style={LBL}>Identidad</span><input value={f.dni} inputMode="numeric" onChange={e => u("dni", formatoDni(e.target.value))} placeholder="0801-1990-12345" style={{ ...CTRL, fontFamily: "var(--mono)" }} /></label>
+      <label style={{ display: "flex", flexDirection: "column", gap: 5 }}><span style={LBL}>Teléfono</span><input value={f.phone} inputMode="tel" onChange={e => u("phone", formatoTelefono(e.target.value))} placeholder="9999-9999" style={CTRL} /></label>
+    </div>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 10 }}>
+      <CampoFoto titulo="Identidad · frente" sub="Foto o PDF" valor={f.dniFrente} onCambio={(v) => u("dniFrente", v)} MAX={1400} accept="image/*,application/pdf" girable />
+      <CampoFoto titulo="Identidad · reverso" sub="Foto o PDF" valor={f.dniReverso} onCambio={(v) => u("dniReverso", v)} MAX={1400} accept="image/*,application/pdf" girable />
+    </div>
+    <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>{btn("Cancelar", onClose, { disabled: saving })}{btn(saving ? "Guardando…" : "Guardar", guardar, { c: ORANGE_DARK, lleno: true, disabled: saving })}</div>
+  </div>;
+}
+
 function JornalDetalle({ j, puedeEditar, verPago = true, onEditar, onClose }) {
   const frente = useFoto(j.dniFrente?.fileId), reverso = useFoto(j.dniReverso?.fileId);
   const [visor, setVisor] = useState(null);
@@ -361,9 +409,9 @@ function TarjetaJornal({ j, onClick, i, verPago = true }) {
 }
 
 // verPago = false (16-dic-2026, Gerson): Jorge ve las fichas SIN cuánto ganan.
-export function FichasJornales({ q = "", rol, user, proyectos = [], verPago = true }) {
+export function FichasJornales({ q = "", rol, user, proyectos = [], verPago = true, soloCampo = false }) {
   const isMobile = useIsMobile();
-  const { lista, error, cargar, guardar } = useJornaleros();
+  const { lista, error, cargar, guardar, guardarCampos } = useJornaleros();
   const [filtro, setFiltro] = useState("activos");
   const [modal, setModal] = useState(null); // {t:"ver"|"editar"|"nuevo", j}
   const puedeEditar = ROLES_RRHH_JORNAL.includes(rol);
@@ -386,7 +434,9 @@ export function FichasJornales({ q = "", rol, user, proyectos = [], verPago = tr
     </div>
     {vista.length === 0 ? <div className="gt-vidrio" style={{ padding: 36, textAlign: "center", fontSize: 13.5, color: "#6E6862" }}>{lista.length === 0 ? "Todavía no hay jornales registrados. Los ingenieros también los pueden agregar desde Mi RRHH → Asistencia de campo." : "Nadie coincide."}</div>
       : <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? 158 : 210}px, 1fr))`, gap: isMobile ? 10 : 16 }}>{vista.map((j, i) => <TarjetaJornal key={j.id} j={j} i={i} verPago={verPago} onClick={() => setModal({ t: "ver", j })} />)}</div>}
-    {modal?.t === "ver" && <Modal title="Ficha del jornal" onClose={() => setModal(null)}><JornalDetalle j={lista.find(x => x.id === modal.j.id) || modal.j} puedeEditar={puedeEditar} verPago={verPago} onEditar={() => setModal({ t: "editar", j: lista.find(x => x.id === modal.j.id) || modal.j })} onClose={() => setModal(null)} /></Modal>}
+    {modal?.t === "ver" && <Modal title="Ficha del jornal" onClose={() => setModal(null)}><JornalDetalle j={lista.find(x => x.id === modal.j.id) || modal.j} puedeEditar={puedeEditar || soloCampo} verPago={verPago} onEditar={() => setModal({ t: soloCampo ? "campo" : "editar", j: lista.find(x => x.id === modal.j.id) || modal.j })} onClose={() => setModal(null)} /></Modal>}
+    {modal?.t === "campo" && <Modal title="Foto y datos del jornal" onClose={() => setModal(null)} fondoCierra={false}>
+      <JornalCampoImpl j={modal.j} todos={lista} onGuardar={(id, c) => guardarCampos(id, c, user.nombre)} onClose={() => setModal(null)} /></Modal>}
     {(modal?.t === "editar" || modal?.t === "nuevo") && <Modal title={modal.t === "nuevo" ? "Nuevo jornal" : "Editar jornal"} wide onClose={() => setModal(null)} fondoCierra={false}>
       <JornalFormImpl inicial={modal.j || null} todos={lista} puedeTarifa={puedeEditar} user={user} proyectos={proyectos} onGuardar={guardar} onClose={() => setModal(null)} /></Modal>}
   </div>;

@@ -329,11 +329,14 @@ export const store = {
     return data ? data.value : null;
   },
 
-  async set(k, v) {
+  // soloNube (16-dic-2026, fotos en los proyectos): si la nube falla NO queda
+  // copia local "más nueva" — si no, al volver la señal ese teléfono re-subía
+  // la lista entera vieja y pisaba lo que otros editaron mientras tanto.
+  async set(k, v, { soloNube = false } = {}) {
     k = sufijoKey(k);
     const ts = new Date().toISOString();
     // 1) Guardar SIEMPRE en localStorage primero (red de seguridad), con timestamp.
-    writeLocalWithTs(k, v, ts);
+    if (!soloNube) writeLocalWithTs(k, v, ts);
 
     // 2) Intentar Supabase con retry-with-backoff (3 intentos: 0ms, 600ms, 1800ms)
     // Esto absorbe glitches de red intermitentes (WiFi inestable, throttling, etc.)
@@ -347,6 +350,7 @@ export const store = {
           .from('app_data')
           .upsert({ key: k, value: v, updated_at: ts }, { onConflict: 'key' });
         if (error) throw error;
+        if (soloNube) writeLocalWithTs(k, v, ts);
         if (attempt > 0) console.info(`[store] sincronizado tras ${attempt + 1} intentos: ${k}`);
         notifySync({ ok: true, error: null, lastKey: k });
         return true;

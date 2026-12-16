@@ -23,6 +23,8 @@ import { descargarVouchers } from "./voucher-pdf.js";
 // Hub de RRHH (20-oct-2026): portal "Mi RRHH" de cada colaborador + bandeja de
 // solicitudes (vacaciones, permisos, constancias, reportes) para RRHH.
 import { KEY_SOLICITUDES, KEY_VINCULOS, vincularEmpleado, siguienteFolio, vacacionDeSolicitud, permisosDeSolicitud, constanciaDoc, textoConstancia, estaAbierta, esAprobador as esAprobadorHub, veTodo as veTodoHub, vacacionesTomadas, rangoCorto as rangoCortoHub } from "./rrhh-solicitudes.js";
+import { FichaCampoImpl } from "./ficha-campo.jsx";
+import { aplicarCampos, CAMPOS_PERSONALES } from "./ficha-campo-calc.js";
 import { FichasJornales, AsistenciaCampo, AsistenciaJornales, EMPRESA_JORNALES, ROLES_RRHH_JORNAL, ROLES_CAMPO_JORNAL, useResponsables } from "./jornales.jsx";
 import { ContratistasSV, estimacionPDF, estimacionExcel } from "./contratistas.jsx";
 import { KEY_CONTRATISTAS, keyAsistContrat, estimacionQuincena } from "./contratistas-calc.js";
@@ -1183,6 +1185,16 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
   // Los callers criticos (cuadrilla, asistencia) hacen await para avisar
   // al usuario si la nube fallo; el resto puede seguir fire-and-forget.
   const sE = async d => { setEmps(d); return await store.set("hr-emps5", d); };
+  // Solo los campos dados de UNA persona, sobre la lista FRESCA de la nube (16-dic-2026).
+  const guardarCamposEmp = async (id, campos) => {
+    try {
+      const next = aplicarCampos(await store.getCloud("hr-emps5"), id, campos, ["photo", ...CAMPOS_PERSONALES]);
+      if (!next) { alert("No encontré esa ficha en la nube: no se guardó. Tocá ↻."); return false; }
+      if (!(await store.set("hr-emps5", next, { soloNube: true }))) { alert("No se pudo guardar en la nube. Revisá la señal y probá otra vez."); return false; }
+      setEmps(next);
+      return true;
+    } catch { alert("No hay señal: no se guardó. Probá otra vez."); return false; }
+  };
   const sV = async d => { setVacs(d); return await store.set("hr-vacs", d); };
   const sL = async d => { setLvs(d); return await store.set("hr-lvs", d); };
   const sA = async d => { setAtts(d); return await store.set("hr-atts2", d); };
@@ -1709,14 +1721,8 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
         // por un re-render del padre, el nuevo emp inicial ya tenga la foto
         // (evita que se resetee a "Sin foto" tras el re-mount).
         if (emp && emp.id) {
-          // 16-dic-2026: SOLO la foto, sobre la lista FRESCA de la nube. Antes se
-          // subía la lista completa de ESTA pantalla: con la página abierta horas
-          // (Jorge tomando fotos en los proyectos) pisaba lo que otros editaran.
           setUploadStep("Guardando en la ficha...");
-          const fresca = await store.getCloud("hr-emps5");
-          if (!Array.isArray(fresca) || !fresca.some(x => x.id === emp.id)) throw new Error("No se pudo leer la ficha de la nube. La foto no se guardó: intentá de nuevo.");
-          const conFoto = fresca.map(x => x.id === emp.id ? { ...x, photo: newPhoto } : x);
-          if (!(await sE(conFoto))) throw new Error("La foto no se pudo guardar en la ficha. Intentá de nuevo.");
+          if (!(await guardarCamposEmp(emp.id, { photo: newPhoto }))) return;
           setModal(prev => (prev && prev.t === "ee" && prev.d?.id === emp.id)
             ? { ...prev, d: { ...prev.d, photo: newPhoto } }
             : prev);
@@ -1742,11 +1748,6 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
         <EmpAvatar name={f.fullName} dataUrl={currentPhotoUrl} size={82} borderRadius={12} />
         <div style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: "#334155" }}>Foto del empleado</div>
-          {isPhotoOnly && (
-            <div style={{ fontSize: 14, fontWeight: 700, color: "#1E293B", lineHeight: 1.3 }}>
-              {f.fullName || "—"}{f.position ? <span style={{ fontWeight: 400, color: "#64748b" }}> — {f.position}</span> : null}
-            </div>
-          )}
           <div style={{ fontSize: 11, color: uploading ? "#B45309" : "#64748b", marginBottom: 4, fontWeight: uploading ? 700 : 400 }}>
             {uploading ? `⏳ ${uploadStep || "Procesando..."}` : (f.photo ? (f.photo.name || "Imagen cargada") : "Sin foto — se usan las iniciales.")}
           </div>
@@ -1760,11 +1761,6 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
           </div>
         </div>
       </div>
-      {isPhotoOnly ? (
-        <div style={{ gridColumn: "1/-1", fontSize: 12, color: "#64748b", background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: 8, padding: "10px 14px" }}>
-          📷 La foto se guarda automáticamente al subirla. Cuando termines, tocá <b>Cerrar</b>.
-        </div>
-      ) : (<>
         <Input label="Nombre completo" value={f.fullName} onChange={e => u("fullName", e.target.value)} />
         <Input label={DOC_ID} value={f.dni} onChange={e => u("dni", e.target.value)} />
         <Input label="Cargo" value={f.position} onChange={e => u("position", e.target.value)} />
@@ -1790,8 +1786,9 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
           <Input label={`Salario bruto (${MONEDA})`} type="number" value={f.salary} onChange={e => u("salary", e.target.value)} />
           <Input label={`Bonificación (${MONEDA})`} type="number" value={f.bonificacion || 0} onChange={e => u("bonificacion", e.target.value)} />
         </>)}
+        <Input label="Fecha de nacimiento" type="date" value={f.fechaNacimiento || ""} onChange={e => u("fechaNacimiento", e.target.value)} />
+        <Input label="Dirección" value={f.direccion || ""} onChange={e => u("direccion", e.target.value)} placeholder="Colonia, ciudad" />
         {esSV && <>
-          <Input label="Fecha de nacimiento" type="date" value={f.fechaNacimiento || ""} onChange={e => u("fechaNacimiento", e.target.value)} />
           <Input label="Sede" value={f.sede || ""} onChange={e => u("sede", e.target.value)} placeholder="Laboratorio San Miguel" />
           <Input label="NIT" value={f.nit || ""} onChange={e => u("nit", e.target.value)} placeholder="Homologado con DUI" />
           <Select label="AFP" options={AFPS_SV} value={f.afp || ""} onChange={e => u("afp", e.target.value)} />
@@ -1863,15 +1860,10 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
             </div>
           </span>
         </label>
-      </>)}
       {emp?.id && <EquipoAsignadoInv empId={emp.id} />}
       <div style={{ gridColumn: "1/-1", display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 8 }}>
-        {isPhotoOnly ? (
-          <Btn variant="ghost" onClick={() => setModal(null)}>Cerrar</Btn>
-        ) : (<>
           <Btn variant="ghost" onClick={() => setModal(null)}>Cancelar</Btn>
           <Btn variant="success" onClick={() => { if (!f.fullName) return alert("Nombre requerido"); onSave({ ...f, id: f.id || uid(), company: f.company || co }); setModal(null); }}>{emp ? "Guardar" : "Agregar"}</Btn>
-        </>)}
       </div>
     </div>;
   };
@@ -4367,7 +4359,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
 
       {verJornales ? (esSV
           ? <ContratistasSV proyectos={hrProjects} user={hubUser} puedeEditar={ROLES_RRHH_JORNAL.includes(userRole)} soloLista q={empSearch} onVolver={() => setEmpTipo("todos")} />
-          : <FichasJornales q={empSearch} rol={userRole} user={hubUser} proyectos={hrProjects} verPago={!isPhotoOnly} />)
+          : <FichasJornales q={empSearch} rol={userRole} user={hubUser} proyectos={hrProjects} verPago={!isPhotoOnly} soloCampo={isPhotoOnly} />)
         : empTipo === "todos" || empTipo === "jornales"
         ? grupos.map(([k, l]) => { const rows = filtered.filter(e => e.contractType === k); return rows.length > 0 && <div key={k}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 8, margin: "4px 2px 12px" }}>
@@ -4430,7 +4422,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
           ])}
           {bloque("Identidad", [fila(DOC_ID, e.dni ? `${e.dni}${e.duiPorConfirmar ? " · por confirmar" : ""}` : null), fila("Sexo", e.sexo === "femenino" ? "Femenino" : e.sexo === "masculino" ? "Masculino" : null), fila("Nacimiento", e.fechaNacimiento ? `${fmt(e.fechaNacimiento)} · ${edadDe(e.fechaNacimiento)} años` : null), fila("Sede", e.sede)])}
           {esSV && bloque("Seguridad social", [fila("NIT", e.nit), fila("AFP", e.afp), fila("NUP", e.nup), fila("ISSS", e.isss)])}
-          {bloque("Contacto", [fila("Teléfono", e.phone), fila("Correo", e.email)])}
+          {bloque("Contacto", [fila("Teléfono", e.phone), fila("Correo", e.email), fila("Dirección", e.direccion)])}
           {!hideSalary && bloque("Salario", [fila("Salario mensual", Number(e.salary) ? fmtL(e.salary) : null), fila("Bonificación", Number(e.bonificacion) ? fmtL(e.bonificacion) : null)])}
           {!hideSalary && bloque("Pago", [fila("Forma de pago", METODO_PAGO_LABEL[e.metodoPago] || null), fila("Banco", e.banco?.nombre), fila("Tipo de cuenta", e.banco?.tipoCuenta), fila("Número de cuenta", e.banco?.cuenta), fila("Descuentos convenidos", Number(e.descuentosConvenidos) ? fmtL(e.descuentosConvenidos) : null)])}
           {(() => { const t = vacacionesTomadas(vacs, e.id, hoyISO().slice(0, 4)); return bloque("Vacaciones tomadas", [
@@ -6939,7 +6931,8 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
   const renderModal = () => { if (!modal) return null; const m = modal; switch (m.t) {
     case "en": return <Modal title="Nuevo empleado" onClose={() => setModal(null)} wide><EmpForm onSave={e => sE([...emps, e])} /></Modal>;
     case "acceso": return <Modal title={m.d ? `Acceso de ${m.d.label}` : "Dar acceso al sistema"} onClose={() => setModal(null)}><AccesoFormImpl acceso={m.d} emps={emps} proyectos={[...hrProjects].sort((a, b) => String(a.short).localeCompare(String(b.short), "es", { sensitivity: "base", numeric: true }))} tomados={[...USERS.map(x => x.username), ...USUARIOS_DE_BAJA, ...(accesos || []).map(x => x.username)]} userName={userName} onSave={guardarAcceso} onClose={() => setModal(null)} /></Modal>;
-    case "ee": return <Modal title="Editar empleado" onClose={() => setModal(null)} wide><EmpForm emp={m.d} onSave={e => sE(emps.map(x => x.id === e.id ? e : x))} /></Modal>;
+    case "ee": if (isPhotoOnly) return <Modal title="Foto y datos personales" onClose={() => setModal(null)} wide><FichaCampoImpl key={m.d.id} emp={emps.find(x => x.id === m.d.id) || m.d} todos={emps} onGuardar={guardarCamposEmp} onClose={() => setModal(null)} /></Modal>;
+      return <Modal title="Editar empleado" onClose={() => setModal(null)} wide><EmpForm emp={m.d} onSave={e => sE(emps.map(x => x.id === e.id ? e : x))} /></Modal>;
     {/* Vacaciones y permisos marcan SOLOS la asistencia (syncVacacion /
         syncPermiso) — al editar se limpia el rango viejo antes de aplicar. */}
     case "vn": return <Modal title="Vacaciones" onClose={() => setModal(null)}><VacForm onSave={async v => { await sV([...vacs, v]); await syncVacacion(v, null); }} /></Modal>;
