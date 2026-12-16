@@ -1709,7 +1709,14 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
         // por un re-render del padre, el nuevo emp inicial ya tenga la foto
         // (evita que se resetee a "Sin foto" tras el re-mount).
         if (emp && emp.id) {
-          sE(emps.map(x => x.id === emp.id ? { ...x, photo: newPhoto } : x));
+          // 16-dic-2026: SOLO la foto, sobre la lista FRESCA de la nube. Antes se
+          // subía la lista completa de ESTA pantalla: con la página abierta horas
+          // (Jorge tomando fotos en los proyectos) pisaba lo que otros editaran.
+          setUploadStep("Guardando en la ficha...");
+          const fresca = await store.getCloud("hr-emps5");
+          if (!Array.isArray(fresca) || !fresca.some(x => x.id === emp.id)) throw new Error("No se pudo leer la ficha de la nube. La foto no se guardó: intentá de nuevo.");
+          const conFoto = fresca.map(x => x.id === emp.id ? { ...x, photo: newPhoto } : x);
+          if (!(await sE(conFoto))) throw new Error("La foto no se pudo guardar en la ficha. Intentá de nuevo.");
           setModal(prev => (prev && prev.t === "ee" && prev.d?.id === emp.id)
             ? { ...prev, d: { ...prev.d, photo: newPhoto } }
             : prev);
@@ -4360,7 +4367,7 @@ export default function HRModule({ userRole = "admin", userName, userKey, userEm
 
       {verJornales ? (esSV
           ? <ContratistasSV proyectos={hrProjects} user={hubUser} puedeEditar={ROLES_RRHH_JORNAL.includes(userRole)} soloLista q={empSearch} onVolver={() => setEmpTipo("todos")} />
-          : <FichasJornales q={empSearch} rol={userRole} user={hubUser} proyectos={hrProjects} />)
+          : <FichasJornales q={empSearch} rol={userRole} user={hubUser} proyectos={hrProjects} verPago={!isPhotoOnly} />)
         : empTipo === "todos" || empTipo === "jornales"
         ? grupos.map(([k, l]) => { const rows = filtered.filter(e => e.contractType === k); return rows.length > 0 && <div key={k}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 8, margin: "4px 2px 12px" }}>

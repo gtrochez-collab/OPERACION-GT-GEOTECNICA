@@ -303,7 +303,7 @@ export function JornalFormImpl({ inicial, todos, puedeTarifa, user, onGuardar, o
   </div>;
 }
 
-function JornalDetalle({ j, puedeEditar, onEditar, onClose }) {
+function JornalDetalle({ j, puedeEditar, verPago = true, onEditar, onClose }) {
   const frente = useFoto(j.dniFrente?.fileId), reverso = useFoto(j.dniReverso?.fileId);
   const [visor, setVisor] = useState(null);
   const fila = (l, v) => v ? <div key={l} style={{ display: "flex", justifyContent: "space-between", gap: 14, padding: "8px 0", borderBottom: "1px solid rgba(44,42,40,.06)" }}><span style={{ fontSize: 12.5, color: "#6E6862" }}>{l}</span><span style={{ font: "600 13px/1.3 var(--sans)", color: CHARCOAL, textAlign: "right" }}>{v}</span></div> : null;
@@ -321,8 +321,8 @@ function JornalDetalle({ j, puedeEditar, onEditar, onClose }) {
       </div>
     </div>
     <div>
-      {fila("Pago por día", fmtL(j.salarioDia))}
-      {fila("Hora extra", `${fmtL(valorHora(j.salarioDia))} (el día ÷ 8)`)}
+      {verPago && fila("Pago por día", fmtL(j.salarioDia))}
+      {verPago && fila("Hora extra", `${fmtL(valorHora(j.salarioDia))} (el día ÷ 8)`)}
       {fila("Teléfono", j.phone)}
       {fila("Notas", j.notas)}
       {fila("Registrado por", j.createdBy ? `${j.createdBy}${j.createdAt ? ` · ${fechaCorta(j.createdAt.slice(0, 10))}` : ""}` : null)}
@@ -334,13 +334,13 @@ function JornalDetalle({ j, puedeEditar, onEditar, onClose }) {
 }
 
 // ── GeoTeam → Empleados → pill "Jornales" ───────────────────────────────
-function TarjetaJornal({ j, onClick, i }) {
+function TarjetaJornal({ j, onClick, i, verPago = true }) {
   const foto = useFoto(j.photo?.fileId);
   return <div role="button" tabIndex={0} className="gt-vidrio gt-vidrio-hover gt-sube" onClick={onClick} onKeyDown={e => { if (e.key === "Enter") onClick(); }}
     style={{ height: 250, borderRadius: 22, cursor: "pointer", overflow: "hidden", display: "flex", flexDirection: "column", opacity: j.status === "inactive" ? .62 : 1, animationDelay: `${Math.min(i, 12) * 25}ms` }}>
     <div style={{ height: 62, flexShrink: 0, background: "linear-gradient(135deg,#2C2A28 0%,#3A3633 100%)", padding: "10px 14px", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
       <span style={{ font: "700 9px/1 var(--mono)", letterSpacing: ".16em", color: "rgba(255,255,255,.85)", textTransform: "uppercase", marginTop: 4 }}>Jornal</span>
-      <span style={{ font: "700 10px/1 var(--mono)", padding: "4px 8px", borderRadius: 999, background: "rgba(232,118,45,.9)", color: "#fff" }}>{fmtL0(j.salarioDia)} / día</span>
+      {verPago && <span style={{ font: "700 10px/1 var(--mono)", padding: "4px 8px", borderRadius: 999, background: "rgba(232,118,45,.9)", color: "#fff" }}>{fmtL0(j.salarioDia)} / día</span>}
     </div>
     <div style={{ display: "flex", justifyContent: "center", marginTop: -34 }}>
       <div style={{ padding: 3, borderRadius: 22, background: "rgba(255,255,255,.95)", boxShadow: "0 6px 18px rgba(44,42,40,.18)" }}>
@@ -360,7 +360,8 @@ function TarjetaJornal({ j, onClick, i }) {
   </div>;
 }
 
-export function FichasJornales({ q = "", rol, user, proyectos = [] }) {
+// verPago = false (16-dic-2026, Gerson): Jorge ve las fichas SIN cuánto ganan.
+export function FichasJornales({ q = "", rol, user, proyectos = [], verPago = true }) {
   const isMobile = useIsMobile();
   const { lista, error, cargar, guardar } = useJornaleros();
   const [filtro, setFiltro] = useState("activos");
@@ -384,8 +385,8 @@ export function FichasJornales({ q = "", rol, user, proyectos = [] }) {
       {puedeEditar && btn("+ Nuevo jornal", () => setModal({ t: "nuevo" }), { c: ORANGE_DARK, lleno: true, chico: true })}
     </div>
     {vista.length === 0 ? <div className="gt-vidrio" style={{ padding: 36, textAlign: "center", fontSize: 13.5, color: "#6E6862" }}>{lista.length === 0 ? "Todavía no hay jornales registrados. Los ingenieros también los pueden agregar desde Mi RRHH → Asistencia de campo." : "Nadie coincide."}</div>
-      : <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? 158 : 210}px, 1fr))`, gap: isMobile ? 10 : 16 }}>{vista.map((j, i) => <TarjetaJornal key={j.id} j={j} i={i} onClick={() => setModal({ t: "ver", j })} />)}</div>}
-    {modal?.t === "ver" && <Modal title="Ficha del jornal" onClose={() => setModal(null)}><JornalDetalle j={lista.find(x => x.id === modal.j.id) || modal.j} puedeEditar={puedeEditar} onEditar={() => setModal({ t: "editar", j: lista.find(x => x.id === modal.j.id) || modal.j })} onClose={() => setModal(null)} /></Modal>}
+      : <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? 158 : 210}px, 1fr))`, gap: isMobile ? 10 : 16 }}>{vista.map((j, i) => <TarjetaJornal key={j.id} j={j} i={i} verPago={verPago} onClick={() => setModal({ t: "ver", j })} />)}</div>}
+    {modal?.t === "ver" && <Modal title="Ficha del jornal" onClose={() => setModal(null)}><JornalDetalle j={lista.find(x => x.id === modal.j.id) || modal.j} puedeEditar={puedeEditar} verPago={verPago} onEditar={() => setModal({ t: "editar", j: lista.find(x => x.id === modal.j.id) || modal.j })} onClose={() => setModal(null)} /></Modal>}
     {(modal?.t === "editar" || modal?.t === "nuevo") && <Modal title={modal.t === "nuevo" ? "Nuevo jornal" : "Editar jornal"} wide onClose={() => setModal(null)} fondoCierra={false}>
       <JornalFormImpl inicial={modal.j || null} todos={lista} puedeTarifa={puedeEditar} user={user} proyectos={proyectos} onGuardar={guardar} onClose={() => setModal(null)} /></Modal>}
   </div>;
