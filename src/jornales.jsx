@@ -47,6 +47,8 @@ export const ROLES_RRHH_JORNAL = ["admin", "tesoreria", "asistente_compras"];
 /** Quién lleva la asistencia de jornales desde Mi RRHH. */
 export const ROLES_CAMPO_JORNAL = ["residente", ...ROLES_RRHH_JORNAL];
 const ROLES_SOLO_VER = ["gerencia", "costos"];
+/** Llevan SUS proyectos y además VEN (sin tocar ni ver montos) los demás: Óscar Paz (16-dic-2026, Gerson). */
+const VEN_LOS_DEMAS = ["oscarpaz"];
 
 const C_ROJO = { color: "#B03024", bg: "rgba(192,57,43,.07)" };
 const fmtL = (n) => MONEDA + " " + (Number(n) || 0).toLocaleString("es-HN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -522,6 +524,7 @@ export function AsistenciaJornales({ user, rol, proyectos = [], onVolver }) {
   const hoy = hoyISO();
   const esRRHH = ROLES_RRHH_JORNAL.includes(rol);
   const soloVer = ROLES_SOLO_VER.includes(rol);
+  const veDemas = VEN_LOS_DEMAS.includes(user.username);
   const { lista: jornaleros, guardar: guardarJornal, cargar: recargarJornales } = useJornaleros();
   const { resp, guardar: guardarResp, cargar: recargarResp } = useResponsables();
   const usuarios = useUsuarios();
@@ -530,7 +533,7 @@ export function AsistenciaJornales({ user, rol, proyectos = [], onVolver }) {
   const [corte, setCorte] = useState(() => corteDe(hoy));
   const prefKey = `gt-jornal-proy-${user.username}`;
   const [short, setShortRaw] = useState(() => { try { return localStorage.getItem(prefKey) || ""; } catch { return ""; } });
-  const setShort = (s) => { setShortRaw(s); try { localStorage.setItem(prefKey, s); } catch { /* */ } };
+  const setShort = (s) => { setShortRaw(s); if (veDemas && !misProyectos.has(s)) return; try { localStorage.setItem(prefKey, s); } catch { /* */ } };
   // 13-nov-2026 (Gerson: "el mismo formato de la asistencia, por proyecto"): en la
   // computadora se entra a la hoja del corte (formato de la hoja de asistencia).
   const [vista, setVista] = useState(() => esRRHH && !isMobile ? "resumen" : isMobile ? "dia" : "corte");
@@ -550,15 +553,18 @@ export function AsistenciaJornales({ user, rol, proyectos = [], onVolver }) {
   useEffect(() => { const t = tiraRef.current; const el = t?.querySelector(`[data-dia="${fecha}"]`); if (t && el) t.scrollLeft = el.offsetLeft - t.offsetLeft - t.clientWidth / 2 + el.clientWidth / 2; }, [fecha, vista, short, docs.cargando]);
 
   const corteHoy = corteDe(hoy);
+  // Proyecto que solo se mira: nunca usa ni deja borrador en el equipo (si no, la
+  // próxima vez mostraría la asistencia vieja del borrador y no la de la nube).
+  const soloMira = soloVer || (veDemas && !!resp && !!short && !misProyectos.has(short));
   const editable = !soloVer && (esRRHH || (misProyectos.has(short) && corte.id >= corteAnterior(corteHoy).id)) && corte.id <= corteHoy.id;
   // El ingeniero solo trabaja en SUS proyectos: si el recordado ya no es suyo, cae en el primero.
   useEffect(() => {
     if (!resp || esRRHH || soloVer) return;
-    if (short && misProyectos.has(short)) return;
+    if (short && (veDemas || misProyectos.has(short))) return;
     const primero = [...misProyectos][0] || "";
     if (primero !== short) setShortRaw(primero);
   }, [resp, misProyectos]); // eslint-disable-line react-hooks/exhaustive-deps
-  const proyOrden = useMemo(() => proyectos.filter(p => p.short && p.active !== false && !p.archived && (admiteSolicitudes(p.short) || (resp && resp[p.short])) && (esRRHH || soloVer || misProyectos.has(p.short))).slice().sort((a, b) => String(a.name || a.short).localeCompare(String(b.name || b.short), "es", { sensitivity: "base", numeric: true })), [proyectos, esRRHH, soloVer, misProyectos, resp]);
+  const proyOrden = useMemo(() => proyectos.filter(p => p.short && p.active !== false && !p.archived && (admiteSolicitudes(p.short) || (resp && resp[p.short])) && (esRRHH || soloVer || veDemas || misProyectos.has(p.short))).slice().sort((a, b) => String(a.name || a.short).localeCompare(String(b.name || b.short), "es", { sensitivity: "base", numeric: true })), [proyectos, esRRHH, soloVer, veDemas, misProyectos, resp]);
   const nombreDe = (s) => { const p = proyectos.find(x => x.short === s); return p?.name && p.name !== s ? `${p.short} · ${p.name}` : s; };
 
   const cargarCorte = useCallback(async (c) => {
@@ -593,9 +599,9 @@ export function AsistenciaJornales({ user, rol, proyectos = [], onVolver }) {
       const ids = prev.jornaleros.filter(id => { const fj = (jornaleros || []).find(j => j.id === id); return fj?.status !== "inactive" && (!proyectosDeJornal(fj).length || trabajaEnProyecto(fj, short)); });
       return { ...proyectoVacio(), jornaleros: ids, tarifas: Object.fromEntries(ids.filter(id => prev.tarifas?.[id] != null).map(id => [id, prev.tarifas[id]])) };
     })() : proyectoVacio());
-    const dr = leerDraft(draftKey(corte.id, short));
+    const dr = soloMira ? null : leerDraft(draftKey(corte.id, short));
     if (dr && cambiosEntre(dr.base, dr.local)) { setBase(dr.base); setLocalRaw(dr.local); setRecuperado(true); }
-    else { setBase(nube); setLocalRaw(nube); setRecuperado(false); ponerDraft(draftKey(corte.id, short), null); }
+    else { setBase(nube); setLocalRaw(nube); setRecuperado(false); if (!soloMira) ponerDraft(draftKey(corte.id, short), null); }
   }, [docs.corte, docs.previo, short, corte.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Jornales con ESTE proyecto en su ficha (13-nov-2026, Gerson: "ponerle un proyecto a
   // cada jornal y que dependiendo de eso aparezcan"): entran solos a la lista del corte.
@@ -626,8 +632,8 @@ export function AsistenciaJornales({ user, rol, proyectos = [], onVolver }) {
     }));
     if (pon.length) setLocal(p => { let d = p.dias; pon.forEach(([id, f]) => { if (d?.[id]?.[f] === undefined) d = ponerCelda(d, id, f, 1); }); return { ...p, dias: d }; });
   }, [gcJ, local.jornaleros, short, docs.corte, editable, recuperado]); // eslint-disable-line react-hooks/exhaustive-deps
-  const sucio = cambiosEntre(base, local);
-  const setLocal = (fn) => setLocalRaw(prev => { const nx = typeof fn === "function" ? fn(prev) : fn; ponerDraft(draftKey(corte.id, short), { base, local: nx, at: new Date().toISOString() }); return nx; });
+  const sucio = !soloMira && cambiosEntre(base, local);
+  const setLocal = (fn) => setLocalRaw(prev => { const nx = typeof fn === "function" ? fn(prev) : fn; if (!soloMira) ponerDraft(draftKey(corte.id, short), { base, local: nx, at: new Date().toISOString() }); return nx; });
   const salir = (fn) => { if (sucio && !confirm("Tenés cambios sin guardar en este proyecto. Quedan guardados en este equipo, pero todavía no en la nube. ¿Salir igual?")) return; fn(); };
 
   const ficha = (id) => (jornaleros || []).find(j => j.id === id);
@@ -703,7 +709,7 @@ export function AsistenciaJornales({ user, rol, proyectos = [], onVolver }) {
         <button type="button" className="gt-circulo" aria-label="Corte siguiente" disabled={corte.id >= corteHoy.id} onClick={() => salir(() => setCorte(corteSiguiente(corte)))} style={{ width: 34, height: 34, opacity: corte.id >= corteHoy.id ? .35 : 1 }}>›</button>
       </div>
       {vista !== "responsables" && <select value={vista === "resumen" ? "" : short} onChange={e => salir(() => { setShort(e.target.value); if (vista === "resumen" && e.target.value) setVista(isMobile ? "dia" : "corte"); })} style={{ ...CTRL, flex: "1 1 220px", width: "auto", minWidth: 0 }}>
-        <option value="">{vista === "resumen" ? "Abrir o asignar jornales a un proyecto…" : "Elegí el proyecto…"}</option>
+        <option value="">{vista === "resumen" ? esRRHH ? "Abrir o asignar jornales a un proyecto…" : "Abrir un proyecto…" : "Elegí el proyecto…"}</option>
         {(() => {
           // Arriba los proyectos que ya tienen jornales asignados (en este corte o en el anterior).
           const n = (s2) => docs.corte?.proyectos?.[s2]?.jornaleros?.length || docs.previo?.proyectos?.[s2]?.jornaleros?.length || 0;
@@ -713,15 +719,15 @@ export function AsistenciaJornales({ user, rol, proyectos = [], onVolver }) {
         })()}
       </select>}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-        {esRRHH && pill("Todos los proyectos", vista === "resumen", () => salir(() => setVista("resumen")))}
+        {(esRRHH || veDemas) && pill("Todos los proyectos", vista === "resumen", () => salir(() => setVista("resumen")))}
         {esRRHH && pill("Responsables", vista === "responsables", () => salir(() => setVista("responsables")))}
         {pill("Por día", vista === "dia", () => setVista("dia"))}
         {pill("Corte completo", vista === "corte", () => setVista("corte"))}
       </div>
     </div>
     {docs.error && aviso(docs.error, C_ROJO)}
-    {!editable && !soloVer && corte.id < corteHoy.id && aviso(esRRHH ? "Este corte ya cerró." : "Este corte ya cerró: lo podés ver, pero solo RRHH lo corrige.", C_GRIS)}
-    {soloVer && aviso("Solo lectura.", C_GRIS)}
+    {vista !== "resumen" && !editable && !soloMira && corte.id < corteHoy.id && aviso(esRRHH ? "Este corte ya cerró." : "Este corte ya cerró: lo podés ver, pero solo RRHH lo corrige.", C_GRIS)}
+    {soloMira && vista !== "resumen" && aviso((resp?.[short] || []).length ? `Solo lectura · la lleva ${resp[short].map(labelDe).join(" y ")}.` : "Solo lectura.", C_GRIS)}
   </div>;
 
   if (!jornaleros || docs.cargando) return <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>{cabecera}<div className="gt-vidrio" style={{ padding: 30, textAlign: "center", fontSize: 13, color: "#6E6862" }}>Cargando…</div></div>;
@@ -761,7 +767,7 @@ export function AsistenciaJornales({ user, rol, proyectos = [], onVolver }) {
     const porFicha = {};
     (jornaleros || []).filter(j => j.status !== "inactive").forEach(j => proyectosDeJornal(j).forEach(s => { (porFicha[s] = porFicha[s] || []).push(j.id); }));
     Object.keys(porFicha).forEach(s => shorts.add(s));
-    const filas = [...shorts].filter(s => esRRHH || soloVer || misProyectos.has(s)).map(s => {
+    const filas = [...shorts].filter(s => esRRHH || soloVer || veDemas || misProyectos.has(s)).map(s => {
       const guardado = docs.corte?.proyectos?.[s];
       const ids = [...new Set([...(guardado?.jornaleros || []), ...(porFicha[s] || [])])];
       const proy = { ...(guardado || {}), jornaleros: ids };
@@ -891,7 +897,7 @@ export function AsistenciaJornales({ user, rol, proyectos = [], onVolver }) {
       <div className="gt-vidrio" style={{ padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
         <div>
           <div style={{ font: "800 16px/1.2 var(--display)", color: CHARCOAL }}>Corte {nombreCorte(corte)} · Jornales</div>
-          <div style={{ fontSize: 12, color: "#6E6862", marginTop: 3 }}>Tocá una celda para cambiarla (1 → ½ → 2 → 0). Click derecho: horas extra de ese día. Las horas del viernes {+viernesFin.slice(8)} (→) se pagan en el próximo corte.{(local.jornaleros || []).some(id => gcJ[id]) ? " El puntito = marcó en la tablet (pasá el mouse para ver la hora); su entrada pone el día en 1." : ""}</div>
+          <div style={{ fontSize: 12, color: "#6E6862", marginTop: 3 }}>{editable ? "Tocá una celda para cambiarla (1 → ½ → 2 → 0). Click derecho: horas extra de ese día. " : ""}Las horas del viernes {+viernesFin.slice(8)} (→) se pagan en el próximo corte.{(local.jornaleros || []).some(id => gcJ[id]) ? " El puntito = marcó en la tablet (pasá el mouse para ver la hora); su entrada pone el día en 1." : ""}</div>
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
           {[["1", "Día", PAL.presente], ["½", "Medio día", PAL.medio], ["2", "Doble", PAL.extra], ["0", "No vino", PAL.nsp], ["+h", "Horas extra", PAL.extra]].map(([k, l, c]) => <span key={l} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, color: "#6E6862" }}><span style={{ minWidth: 22, textAlign: "center", padding: "2px 6px", borderRadius: 6, background: c.bg, color: c.fg, fontWeight: 800, fontSize: 10.5 }}>{k}</span>{l}</span>)}
@@ -1002,7 +1008,7 @@ export function AsistenciaJornales({ user, rol, proyectos = [], onVolver }) {
     {roster.length > 0 && (esRRHH ? pie : <div className="gt-vidrio" style={{ padding: "12px 16px", display: "flex", gap: 22, flexWrap: "wrap", alignItems: "baseline" }}>
       <div><div style={LBL}>Días marcados en el corte</div><div style={{ font: "800 20px/1.2 var(--display)", color: CHARCOAL }}>{fmtN(liq.totales.dias)}</div></div>
       <div><div style={LBL}>Horas extra</div><div style={{ font: "800 20px/1.2 var(--display)", color: CHARCOAL }}>{fmtN(liq.totales.horasHe)}</div></div>
-      <div style={{ fontSize: 12, color: "#8A847D", flex: "1 1 220px" }}>RRHH arma la solicitud de pago con lo que marqués.</div>
+      <div style={{ fontSize: 12, color: "#8A847D", flex: "1 1 220px" }}>{soloMira ? "" : "RRHH arma la solicitud de pago con lo que marqués."}</div>
     </div>)}
     {msg && aviso(msg.t, msg.c)}
     {(sucio || guardando) && editable && <div style={{ position: "sticky", bottom: isMobile ? "calc(var(--gm-inferior, 0px) + 10px)" : 12, zIndex: 20, display: "flex", justifyContent: "center" }}>

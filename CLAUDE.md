@@ -1370,7 +1370,7 @@ prueba sin limpiarlos después. Verificaciones destructivas: usar períodos dumm
   en Mi RRHH sale para RRHH, residentes y CUALQUIER rol que sea responsable de
   algo (`useResponsables` en HRModule — así le sale a Óscar, rol logistica).
   PLANTEL y PLANTEL-OFICINA no se ofrecen (`admiteSolicitudes`): el plantel es
-  PLAN-TALLER. Dato del 10-nov: PLAN-TALLER → oscarpaz. En el PDF: "Asistencia tomada por" = el ingeniero
+  PLAN-TALLER. Dato del 10-nov: PLAN-TALLER → oscarpaz. **Óscar VE los demás (16-dic-2026, Gerson)**: `VEN_LOS_DEMAS` en jornales.jsx — edita solo sus proyectos y los otros los abre en solo lectura ("Todos los proyectos", sin montos ni exportar). Lo que solo se mira (`soloMira`, también gerencia/costos) no usa ni deja borrador local. En el PDF: "Asistencia tomada por" = el ingeniero
   (`asistenciaPor`, el primero no-RRHH que guarda) y "Elaborado por · Recursos
   Humanos" = quien exporta. **Solicitud de pago** (calca el Excel de
   Cataleya "SOLICITUD DE PAGO M.O PERSONAL LOCAL POR DIA"): PDF apaisado con
