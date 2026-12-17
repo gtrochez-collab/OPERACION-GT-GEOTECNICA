@@ -33,7 +33,7 @@ import {
   CATEGORIAS, categoriaDe, esHerramienta, TIPOS_HERRAMIENTA, tipoHerramientaLabel, estadosDe, estadoInicial, estadoLabel,
   ubicacionesDe, nombreUbicacion, TIPO_UBICACION, sugerirExistentes, siguientesCodigos, codigoDeTexto, esCodigo,
   stockDe, stockEn, ubicacionesConStock, aplicarMovimiento, textoMovimiento, keyMovimientos, ACCIONES,
-  permisosDe, resumenInventario, buscarItems, UNIDADES, num, plantillaCSV, parseTabla, prepararImportacion,
+  permisosDe, puedeCrearUbicacion, resumenInventario, buscarItems, UNIDADES, num, plantillaCSV, parseTabla, prepararImportacion,
   esCaja, PREFIJO_CAJA, prefijoDe, CONTENIDOS_CAJA, MARCAS_CAJA, TAMANOS_CAJA, tamanoLabel, nombreCaja, nivelCaja, estantesDe, nombreEstante, textoEstante, resumenCajas,
   PREFIJO_UBIC, PREFIJO_EST, MUEBLES, muebleLabel, codigoNivel, nivelesDe, resolverCodigo, posicionDe, itemsEnUbicacion, itemsEnEstante, itemsEnNivel, itemsSinEstante, resumenDe, movimientosDe,
   manejaUbicacion, esConsumible, conteoAlDia, ultimoDiaConteo, compromisosDe, comprometidoEn, disponibleEn,
@@ -504,9 +504,9 @@ function EstanteFormImpl({ estante, ubicacionNombre, onSave, onClose, ocupado })
 // ═══════════════════════════════════════════════════════════════════════════
 // FORM de ubicación (oficina nueva / responsable) — a nivel de módulo
 // ═══════════════════════════════════════════════════════════════════════════
-function UbicacionFormImpl({ ubicacion, usuarios, onSave, onClose, ocupado }) {
+function UbicacionFormImpl({ ubicacion, usuarios, responsableInicial = "", onSave, onClose, ocupado }) {
   const nueva = !ubicacion;
-  const [f, setF] = useState(() => ({ nombre: ubicacion?.nombre || "", responsable: ubicacion?.responsable || "", ayudantes: Array.isArray(ubicacion?.ayudantes) ? ubicacion.ayudantes : [], activa: ubicacion?.activa !== false }));
+  const [f, setF] = useState(() => ({ nombre: ubicacion?.nombre || "", responsable: ubicacion ? ubicacion.responsable || "" : responsableInicial, ayudantes: Array.isArray(ubicacion?.ayudantes) ? ubicacion.ayudantes : [], activa: ubicacion?.activa !== false }));
   const u = (k, v) => setF(p => ({ ...p, [k]: v }));
   const resp = usuarios.find(x => x.username === f.responsable);
   const ayudables = usuarios.filter(x => x.username !== f.responsable && ["logistica", "asistente_compras", "residente", "recepcion"].includes(x.role));
@@ -885,6 +885,7 @@ export default function GeoInventoryModule({ userRole, userName, userKey, onBack
   // tiene GeoInventory COMPLETO (Óscar cargando el inventario de El Salvador).
   const completoAqui = (USERS.find(x => x.username === userKey)?.inventarioCompletoEn || []).includes(OPERACION);
   const perms = permisosDe(completoAqui ? "admin" : userRole);
+  const creaUbic = puedeCrearUbicacion(perms, userKey);
   const [loaded, setLoaded] = useState(false);
   const [items, setItems] = useState([]);
   // La 2ª foto de las cajas solo se ve en la ficha: se precarga en segundo
@@ -1139,7 +1140,7 @@ export default function GeoInventoryModule({ userRole, userName, userKey, onBack
       const at = new Date().toISOString();
       const rec = ubicacion
         ? { ...(arr.find(x => x.id === ubicacion.id) || { id: ubicacion.id, tipo: ubicacion.tipo, createdAt: at, createdBy: userKey }), ...(ubicacion.tipo === "oficina" ? { nombre: String(f.nombre).trim(), activa: f.activa !== false } : {}), responsable: f.responsable || "", responsableNombre: f.responsableNombre || "", ayudantes: (f.ayudantes || []).filter(x => x !== f.responsable), updatedAt: at, updatedBy: userKey }
-        : { id: `of:${uid()}`, tipo: "oficina", nombre: String(f.nombre).trim(), codigo: siguientesCodigos(arr, PREFIJO_UBIC)[0], responsable: f.responsable || "", responsableNombre: f.responsableNombre || "", ayudantes: (f.ayudantes || []).filter(x => x !== f.responsable), activa: true, createdAt: at, createdBy: userKey, updatedAt: at };
+        : { id: `of:${uid()}`, tipo: "oficina", nombre: String(f.nombre).trim(), codigo: siguientesCodigos(arr, PREFIJO_UBIC)[0], responsable: f.responsable || "", responsableNombre: f.responsableNombre || "", ayudantes: [...new Set([...(f.ayudantes || []), ...(perms.alcance === "propias" ? [userKey] : [])])].filter(x => x !== f.responsable), activa: true, createdAt: at, createdBy: userKey, updatedAt: at };
       if (!ubicacion && arr.some(x => x.tipo === "oficina" && x.activa !== false && String(x.nombre).trim().toLowerCase() === rec.nombre.toLowerCase())) { alert("Ya hay una oficina con ese nombre."); return; }
       const next = arr.some(x => x.id === rec.id) ? arr.map(x => x.id === rec.id ? rec : x) : [...arr, rec];
       const ok = await store.set(K_UBIC, next); if (!ok) throw new Error("La nube no aceptó el guardado.");
@@ -1408,7 +1409,7 @@ export default function GeoInventoryModule({ userRole, userName, userKey, onBack
       </div>
       {mias.length > 0 && !qUbic && <>{cabeceraGrupo({ clave: "mias", titulo: "Tus ubicaciones", n: mias.length, icono: ICO.persona, sub: "Donde sos responsable" })}{abierto("mias") && grilla(mias.map(u2 => tarjetaUbicacion(u2, { destacada: true })))}</>}
       {filtroU(fijas).length > 0 && <>{cabeceraGrupo({ clave: "fijas", titulo: "Almacén y bodegas", n: filtroU(fijas).length, icono: ICO.bodega, sub: resumenTxt(resumenDe(fijas.flatMap(u2 => itemsEnUbicacion(vivos, u2.id)))) || fijas.map(u2 => u2.nombre).join(" · ") })}{abierto("fijas") && grilla(filtroU(fijas).map(u2 => tarjetaUbicacion(u2)))}</>}
-      {(filtroU(oficinas).length > 0 || (perms.ubicaciones && !qUbic)) && <>{cabeceraGrupo({ clave: "oficinas", titulo: "Oficinas de plantel", n: filtroU(oficinas).length, icono: ICO.oficina, sub: oficinas.length ? resumenTxt(resumenDe(oficinas.flatMap(u2 => itemsEnUbicacion(vivos, u2.id)))) || "Sin inventario todavía" : "Todavía no hay oficinas", extra: perms.ubicaciones && <Btn small variant="ghost" onClick={() => setModal({ t: "ubicacion", u: null })}>+ Nueva oficina</Btn> })}
+      {(filtroU(oficinas).length > 0 || (creaUbic && !qUbic)) && <>{cabeceraGrupo({ clave: "oficinas", titulo: "Oficinas de plantel", n: filtroU(oficinas).length, icono: ICO.oficina, sub: oficinas.length ? resumenTxt(resumenDe(oficinas.flatMap(u2 => itemsEnUbicacion(vivos, u2.id)))) || "Sin inventario todavía" : "Todavía no hay oficinas", extra: creaUbic && <Btn small variant="ghost" onClick={() => setModal({ t: "ubicacion", u: null })}>+ Nueva oficina</Btn> })}
         {abierto("oficinas") && (filtroU(oficinas).length ? grilla(filtroU(oficinas).map(u2 => tarjetaUbicacion(u2))) : <div style={{ fontSize: 12.5, color: "var(--text-3)", paddingLeft: 4 }}>Creá la primera con + Nueva oficina: cada una sale con su código QR para pegar afuera.</div>)}</>}
       {(filtroU(proys).length > 0 || eligiendoActivos) && <>{cabeceraGrupo({ clave: "proyectos", titulo: eligiendoActivos ? "Elegí los proyectos activos" : listaActivos ? "Proyectos activos" : "Proyectos", n: eligiendoActivos ? eligiendoActivos.size : filtroU(proys).length, icono: ICO.proyecto,
           sub: eligiendoActivos ? "Tocá cada proyecto para prenderlo o apagarlo" : proysCon.length ? `${proysCon.length} con inventario` : "Ninguno con inventario todavía",
@@ -1598,7 +1599,7 @@ export default function GeoInventoryModule({ userRole, userName, userKey, onBack
       <div className="gt-vidrio" style={{ padding: isMobile ? 10 : 14, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <div style={{ fontSize: 12.5, color: "var(--text-2)", flex: "1 1 260px" }}>Cada ubicación, estante y nivel tiene su <b>código y QR</b>: pegalo afuera y al escanearlo se abre lo que hay adentro.</div>
         {perms.imprimir && <Btn small variant="ghost" onClick={() => imprimirUbicaciones(noProyectos, "almacen-bodegas-oficinas")}><Ico d={ICO.imprimir} size={13} /> QR de almacén, bodegas y oficinas</Btn>}
-        {perms.ubicaciones && <Btn small onClick={() => setModal({ t: "ubicacion", u: null })}>+ Nueva oficina</Btn>}
+        {creaUbic && <Btn small onClick={() => setModal({ t: "ubicacion", u: null })}>+ Nueva oficina</Btn>}
       </div>
       {grupos.map(([titulo, lista]) => <div key={titulo} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <div className="gt-label" style={{ color: "var(--text-3)" }}>{titulo} · {lista.length}</div>
@@ -1683,7 +1684,7 @@ export default function GeoInventoryModule({ userRole, userName, userKey, onBack
     const m = modal;
     if (m.t === "ficha") { const it = items.find(i => i.id === m.id); if (!it) return null; return <Modal title={it.codigo} onClose={() => setModal(null)} wide><FichaImpl item={it} ubicaciones={ubicaciones} emps={emps} maquinas={maquinas} estantes={estantes} perms={perms} puedeEn={puedeEn} ocupado={ocupado} isMobile={isMobile} movs={movs} verFoto={verFoto} accionInicial={m.accion || ""} onAccion={accionSobre} onEditar={(it2) => setModal({ t: "editar", id: it2.id })} onEliminar={eliminarArticulo} onEtiqueta={(it2) => etiquetas([it2], it2.codigo)} /></Modal>; }
     if (m.t === "editar") { const it = items.find(i => i.id === m.id); if (!it) return null; return <Modal title={`Editar ${it.codigo}`} onClose={() => setModal({ t: "ficha", id: it.id })}><EditarFormImpl item={it} ocupado={ocupado} isMobile={isMobile} onSave={(f) => editarArticulo(it, f)} onClose={() => setModal({ t: "ficha", id: it.id })} /></Modal>; }
-    if (m.t === "ubicacion") return <Modal title={m.u ? `${m.u.nombre}` : "Nueva oficina"} onClose={() => setModal(null)}><UbicacionFormImpl ubicacion={m.u} usuarios={usuarios} ocupado={ocupado} onSave={(f) => guardarUbicacion(m.u, f)} onClose={() => setModal(null)} /></Modal>;
+    if (m.t === "ubicacion") return <Modal title={m.u ? `${m.u.nombre}` : "Nueva oficina"} onClose={() => setModal(null)}><UbicacionFormImpl ubicacion={m.u} usuarios={usuarios} responsableInicial={perms.alcance === "propias" ? userKey : ""} ocupado={ocupado} onSave={(f) => guardarUbicacion(m.u, f)} onClose={() => setModal(null)} /></Modal>;
     if (m.t === "importar") return <Modal title="Importar desde Excel" onClose={() => setModal(null)} wide><ImportarFormImpl ubicaciones={ubicacionesMias} ubicFija={ubicFija} emps={emps} ocupado={ocupado} onImportar={importar} onClose={() => setModal(null)} /></Modal>;
     if (m.t === "conteo") { const u2 = ubicaciones.find(x => x.id === m.ubic); if (!u2) return null; const cons = itemsEnUbicacion(vivos, u2.id).filter(esConsumible).concat(vivos.filter(i => esConsumible(i) && !stockEn(i, u2.id) && i.conteos?.[u2.id])).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es"));
       return <Modal title={`Contar · ${u2.nombre}`} onClose={() => setModal(null)} wide><ConteoImpl ubicacion={u2} consumibles={cons} ocupado={ocupado} isMobile={isMobile} onClose={() => setModal(null)} onAgregar={puedeEn(u2.id) ? () => { setModal(null); agregarAqui(u2.id, { tipo: "cantidad" }); } : null} onGuardar={(filas) => guardarConteo(u2.id, filas)} /></Modal>; }

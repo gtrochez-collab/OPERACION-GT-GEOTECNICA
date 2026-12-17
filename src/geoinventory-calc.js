@@ -454,6 +454,11 @@ export const permisosDe = (role) => {
     alcance: role === "logistica" ? "propias" : "todo",
   };
 };
+/** Crean ubicaciones (oficinas) aunque su rol no pueda: Óscar Paz y José Andrés
+ *  Sierra (16-dic-2026, Gerson). Va por PERSONA, no por rol. Solo CREAR: cambiar
+ *  el responsable o quitar estantes sigue siendo de `perms.ubicaciones`. */
+const CREAN_UBICACIONES = ["oscarpaz", "jose.sierra"];
+export const puedeCrearUbicacion = (perms, username) => !!perms?.ubicaciones || (!!perms?.cargar && CREAN_UBICACIONES.includes(username));
 export const ROLES_INVENTARIO = ["admin", "tesoreria", "logistica", "asistente_compras", "costos", "compras_ops", "gerencia", "visor_compras", "residente", "planificacion"];
 
 // ── Resumen del inicio ──

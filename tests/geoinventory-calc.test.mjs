@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   ubicacionesDe, siguientesCodigos, codigoDeTexto, sugerirExistentes, parecidoNombre,
-  aplicarMovimiento, stockDe, stockEn, buscarItems, permisosDe, resumenInventario,
+  aplicarMovimiento, stockDe, stockEn, buscarItems, permisosDe, puedeCrearUbicacion, resumenInventario,
   parseTabla, prepararImportacion, textoMovimiento, keyMovimientos,
 } from "../src/geoinventory-calc.js";
 
@@ -85,6 +85,7 @@ test("buscar y resumen", () => {
 test("permisos: Gerson/Carolina todo, Óscar sin ajustar, Ana crea oficinas, Christian solo ve, residente solo su proyecto (24-nov-2026), visor sin acceso", () => {
   assert.ok(permisosDe("admin").ajustar && permisosDe("tesoreria").eliminar);
   const o = permisosDe("logistica"); assert.ok(o.cargar && o.mover && o.imprimir && o.asignar && !o.ajustar && !o.ubicaciones);
+  assert.ok(puedeCrearUbicacion(o, "oscarpaz") && puedeCrearUbicacion(o, "jose.sierra") && !puedeCrearUbicacion(o, "jonathan.argueta") && puedeCrearUbicacion(permisosDe("admin"), "x") && !puedeCrearUbicacion(permisosDe("costos"), "oscarpaz"));
   const a = permisosDe("asistente_compras"); assert.ok(a.cargar && a.ubicaciones && !a.ajustar && !a.config);
   const c = permisosDe("costos"); assert.ok(c.ver && !c.cargar);
   const r = permisosDe("residente"); assert.ok(r.ver && r.contar && r.soloLoSuyo && !r.ajustar && !r.eliminar);
