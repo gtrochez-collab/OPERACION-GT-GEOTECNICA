@@ -29,6 +29,7 @@ import { esSV, OPERACION, MONEDA } from "./operacion.js";
 import { safeDynamicImport } from "./lazyLoad.js";
 import { Modal, Chip, C_GRIS, C_VERDE, C_AMARILLO, C_NARANJA, ORANGE, ORANGE_DARK, CHARCOAL, uid, useIsMobile } from "./geocost-ui.jsx";
 import { VisorArchivo } from "./visor-archivo.jsx";
+import { CarnetVolteo, CURVAS_CUERPO, CURVAS_CARNET } from "./carnet-colaborador.jsx";
 import { aplicarCampos, formatoTelefono, CAMPOS_JORNAL_CAMPO } from "./ficha-campo-calc.js";
 import { USERS, ROLE_LABEL, USUARIOS_DE_BAJA } from "./users.js";
 import { admiteSolicitudes } from "./projects.js";
@@ -353,61 +354,107 @@ function JornalCampoImpl({ j, todos, onGuardar, onClose }) {
   </div>;
 }
 
-function JornalDetalle({ j, puedeEditar, verPago = true, onEditar, onClose }) {
-  const frente = useFoto(j.dniFrente?.fileId), reverso = useFoto(j.dniReverso?.fileId);
-  const [visor, setVisor] = useState(null);
-  const fila = (l, v) => v ? <div key={l} style={{ display: "flex", justifyContent: "space-between", gap: 14, padding: "8px 0", borderBottom: "1px solid rgba(44,42,40,.06)" }}><span style={{ fontSize: 12.5, color: "#6E6862" }}>{l}</span><span style={{ font: "600 13px/1.3 var(--sans)", color: CHARCOAL, textAlign: "right" }}>{v}</span></div> : null;
-  const marco = (img, t) => <button type="button" onClick={() => img && setVisor({ name: `${t} ${j.fullName}.jpg`, type: "image/jpeg", dataUrl: img })} style={{ height: 130, borderRadius: 12, background: "#F4F2EF", border: "1px solid rgba(44,42,40,.07)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", cursor: img ? "zoom-in" : "default", padding: 0 }}>
-    {img ? <img src={img} alt={t} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} /> : <span style={{ fontSize: 12, color: t === "Frente" ? "#B03024" : "#A39C92", fontWeight: 700 }}>{t === "Frente" ? "Falta escanear" : "Sin reverso"}</span>}
-  </button>;
-  return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-    <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-      <Avatar nombre={j.fullName} fileId={j.photo?.fileId} size={72} radius={20} />
-      <div style={{ minWidth: 0 }}>
-        <div style={{ font: "800 19px/1.2 var(--display)", color: CHARCOAL }}>{j.fullName}</div>
-        <div style={{ fontSize: 13, color: "#6E6862", marginTop: 3 }}>{j.position || "Jornal"} · <span style={{ fontFamily: "var(--mono)" }}>{j.dni}</span></div>
-        <div style={{ fontSize: 12.5, fontWeight: 700, color: proyectosDeJornal(j).length ? "#A94E16" : "#A39C92", marginTop: 3 }}>{textoProyectos(j) || "Sin proyecto"}</div>
-        <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>{j.status === "inactive" ? <Chip c={C_GRIS}>Ya no trabaja</Chip> : <Chip c={C_VERDE}>Activo</Chip>}{tieneIdentidad(j) ? <Chip c={C_VERDE}>Identidad escaneada</Chip> : <Chip c={C_AMARILLO}>Falta identidad</Chip>}</div>
+// ── Carnet del jornal (18-dic-2026, Gerson: "el mismo efecto y la misma ficha
+// que los empleados"): mismo frente que el carnet de Empleados (franja carbón
+// con curvas, foto, nombre, cargo, código abajo) y al tocarlo vuela al centro
+// y se VOLTEA (`CarnetVolteo`) mostrando la ficha en el dorso.
+const iniciales = (n) => String(n || "?").split(" ").filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+const FotoCarnet = ({ nombre, foto, size, radius, style }) => <div style={{ width: size, height: size, borderRadius: radius, flexShrink: 0, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", background: foto ? "#F1F5F9" : "#E9E5E0", color: "#6E6862", font: `800 ${Math.round(size * 0.34)}px/1 var(--display)`, ...(style || {}) }}>
+  {foto ? <img src={foto} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : iniciales(nombre)}
+</div>;
+function CarnetJornalFrente({ j, foto, grande = false }) {
+  const activo = j.status !== "inactive";
+  const s = grande ? 1.45 : 1;
+  const proy = textoProyectos(j);
+  return <div style={{ display: "flex", flexDirection: "column", height: "100%", borderRadius: "inherit", overflow: "hidden", position: "relative" }}>
+    {CURVAS_CUERPO}
+    <div style={{ position: "relative", height: 62 * s, flexShrink: 0, background: "linear-gradient(135deg,#2C2A28 0%,#3A3633 100%)", padding: `${10 * s}px ${14 * s}px`, display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+      {CURVAS_CARNET}
+      <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 7 * s }}>
+        <svg width={18 * s} height={18 * s} viewBox="0 0 56 56" aria-hidden><rect width="56" height="56" rx="14" fill="#E8762D" /><path d="M10 34c6-8 12-8 18-3s12 5 18-3" fill="none" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" /></svg>
+        <span style={{ font: `700 ${9 * s}px/1 var(--mono)`, letterSpacing: ".16em", color: "rgba(255,255,255,.85)", textTransform: "uppercase" }}>{EMPRESA_JORNALES === "subterra" ? "Subterra" : "Geotecnica"}</span>
+      </div>
+      <span style={{ position: "relative", font: `700 ${9.5 * s}px/1 var(--sans)`, padding: `${4 * s}px ${8 * s}px`, borderRadius: 999, background: "rgba(255,255,255,.14)", color: "#fff" }}>Jornal</span>
+    </div>
+    <div style={{ display: "flex", justifyContent: "center", marginTop: -34 * s, position: "relative" }}>
+      <div style={{ padding: 3 * s, borderRadius: 22 * s, background: "rgba(255,255,255,.95)", boxShadow: "0 6px 18px rgba(44,42,40,.18)" }}>
+        <FotoCarnet nombre={j.fullName} foto={foto} size={84 * s} radius={19 * s} />
       </div>
     </div>
-    <div>
-      {verPago && fila("Pago por día", fmtL(j.salarioDia))}
-      {verPago && fila("Hora extra", `${fmtL(valorHora(j.salarioDia))} (el día ÷ 8)`)}
-      {fila("Teléfono", j.phone)}
-      {fila("Notas", j.notas)}
-      {fila("Registrado por", j.createdBy ? `${j.createdBy}${j.createdAt ? ` · ${fechaCorta(j.createdAt.slice(0, 10))}` : ""}` : null)}
+    <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", padding: `${10 * s}px ${14 * s}px ${12 * s}px`, gap: 3 * s, position: "relative" }}>
+      <div style={{ font: `800 ${14.5 * s}px/1.22 var(--display)`, color: CHARCOAL, letterSpacing: "-.01em", wordBreak: "break-word" }}>{j.fullName || "—"}</div>
+      <div style={{ font: `500 ${12 * s}px/1.3 var(--sans)`, color: "#6E6862" }}>{j.position || "Jornal"}</div>
+      <div style={{ flex: 1 }} />
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", marginTop: 10 * s, paddingTop: 9 * s, borderTop: "1px solid rgba(44,42,40,.07)", gap: 6 }}>
+        <span style={{ font: `700 ${10.5 * s}px/1 var(--mono)`, color: tieneIdentidad(j) ? "var(--naranja-texto-chico, #A94E16)" : "#B03024", letterSpacing: ".02em", whiteSpace: "nowrap" }}>{tieneIdentidad(j) ? (formatoDni(j.dni) || j.dni) : "Falta ID"}</span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 5, font: `600 ${11 * s}px/1.2 var(--sans)`, color: "#6E6862", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <span style={{ width: 7, height: 7, borderRadius: "50%", flexShrink: 0, background: activo ? "#3E8E5A" : "#B8B1A8" }} />
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{activo ? (proy || "Sin proyecto") : "Ya no trabaja"}</span>
+        </span>
+      </div>
     </div>
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>{marco(frente, "Frente")}{marco(reverso, "Reverso")}</div>
-    <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>{btn("Cerrar", onClose)}{puedeEditar && btn("Editar ficha", onEditar, { c: ORANGE_DARK, lleno: true })}</div>
-    {visor && <VisorArchivo archivo={visor} onClose={() => setVisor(null)} />}
   </div>;
 }
-
-// ── GeoTeam → Empleados → pill "Jornales" ───────────────────────────────
-function TarjetaJornal({ j, onClick, i, verPago = true }) {
+function TarjetaJornal({ j, onAbrir, i, oculto }) {
   const foto = useFoto(j.photo?.fileId);
-  return <div role="button" tabIndex={0} className="gt-vidrio gt-vidrio-hover gt-sube" onClick={onClick} onKeyDown={e => { if (e.key === "Enter") onClick(); }}
-    style={{ height: 250, borderRadius: 22, cursor: "pointer", overflow: "hidden", display: "flex", flexDirection: "column", opacity: j.status === "inactive" ? .62 : 1, animationDelay: `${Math.min(i, 12) * 25}ms` }}>
-    <div style={{ height: 62, flexShrink: 0, background: "linear-gradient(135deg,#2C2A28 0%,#3A3633 100%)", padding: "10px 14px", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-      <span style={{ font: "700 9px/1 var(--mono)", letterSpacing: ".16em", color: "rgba(255,255,255,.85)", textTransform: "uppercase", marginTop: 4 }}>Jornal</span>
-      {verPago && <span style={{ font: "700 10px/1 var(--mono)", padding: "4px 8px", borderRadius: 999, background: "rgba(232,118,45,.9)", color: "#fff" }}>{fmtL0(j.salarioDia)} / día</span>}
-    </div>
-    <div style={{ display: "flex", justifyContent: "center", marginTop: -34 }}>
-      <div style={{ padding: 3, borderRadius: 22, background: "rgba(255,255,255,.95)", boxShadow: "0 6px 18px rgba(44,42,40,.18)" }}>
-        <div style={{ width: 80, height: 80, borderRadius: 19, overflow: "hidden", background: "rgba(44,42,40,.07)", display: "flex", alignItems: "center", justifyContent: "center", font: "800 26px/1 var(--display)", color: "#8A847D" }}>{foto ? <img src={foto} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : String(j.fullName || "?").split(" ").slice(0, 2).map(w => w[0]).join("").toUpperCase()}</div>
-      </div>
-    </div>
-    <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", padding: "10px 14px 12px", gap: 3 }}>
-      <div style={{ font: "800 14.5px/1.22 var(--display)", color: CHARCOAL }}>{j.fullName}</div>
-      <div style={{ fontSize: 12, color: "#6E6862" }}>{j.position || "Jornal"}</div>
-      <div style={{ fontSize: 11.5, fontWeight: 700, color: proyectosDeJornal(j).length ? "var(--naranja-tinta, #A94E16)" : "#A39C92", marginTop: 2 }}>{textoProyectos(j) || "Sin proyecto"}</div>
-      <div style={{ flex: 1 }} />
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", paddingTop: 9, borderTop: "1px solid rgba(44,42,40,.07)", gap: 6 }}>
-        <span style={{ font: "600 10.5px/1 var(--mono)", color: "#8A847D" }}>{j.dni}</span>
-        {tieneIdentidad(j) ? <span style={{ font: "700 10.5px/1 var(--sans)", color: "#177243" }}>ID ✓</span> : <span style={{ font: "700 10.5px/1 var(--sans)", color: "#7A5230" }}>Falta ID</span>}
-      </div>
-    </div>
+  const abrir = (ev) => { const r = ev.currentTarget.getBoundingClientRect(); onAbrir({ left: r.left, top: r.top, width: r.width, height: r.height }); };
+  return <div role="button" tabIndex={0} className="gt-vidrio gt-vidrio-hover gt-sube" aria-label={`Ver la ficha de ${j.fullName}`}
+    onClick={abrir} onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); abrir(ev); } }}
+    style={{ height: 268, borderRadius: 22, cursor: "pointer", overflow: "hidden", opacity: j.status === "inactive" ? .62 : 1, visibility: oculto ? "hidden" : "visible", animationDelay: `${Math.min(i, 12) * 25}ms` }}>
+    <CarnetJornalFrente j={j} foto={foto} />
   </div>;
+}
+function CarnetJornalVolteo({ j, origen, onCerrado, puedeEditar, verPago, onEditar }) {
+  const foto = useFoto(j.photo?.fileId), frente = useFoto(j.dniFrente?.fileId), reverso = useFoto(j.dniReverso?.fileId);
+  const [visor, setVisor] = useState(null);
+  const fila = (l, v) => v ? <div key={l} style={{ display: "flex", justifyContent: "space-between", gap: 14, padding: "8px 0", borderBottom: "1px solid rgba(44,42,40,.06)" }}>
+    <span style={{ font: "500 12.5px/1.3 var(--sans)", color: "#6E6862", flexShrink: 0 }}>{l}</span>
+    <span style={{ font: "600 13px/1.3 var(--sans)", color: CHARCOAL, textAlign: "right", minWidth: 0, wordBreak: "break-word" }}>{v}</span>
+  </div> : null;
+  const bloque = (t, filas) => (Array.isArray(filas) ? filas.some(Boolean) : !!filas) && <div style={{ marginTop: 16 }}>
+    <div className="gt-label" style={{ color: ORANGE_DARK, fontSize: 9, marginBottom: 4 }}>{t}</div>
+    {filas}
+  </div>;
+  const marco = (img, t) => <button type="button" onClick={() => img && setVisor({ name: `${t} ${j.fullName}.jpg`, type: "image/jpeg", dataUrl: img })} style={{ height: 104, borderRadius: 12, background: "#F4F2EF", border: "1px solid rgba(44,42,40,.07)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", cursor: img ? "zoom-in" : "default", padding: 0 }}>
+    {img ? <img src={img} alt={t} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} /> : <span style={{ fontSize: 12, color: t === "Frente" ? "#B03024" : "#A39C92", fontWeight: 700 }}>{t === "Frente" ? "Falta escanear" : "Sin reverso"}</span>}
+  </button>;
+  return <>
+    <CarnetVolteo origen={origen} onCerrado={onCerrado}
+      frente={<CarnetJornalFrente j={j} foto={foto} grande />}
+      dorso={(cerrar) => <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+        <div style={{ position: "relative", flexShrink: 0, background: "linear-gradient(135deg,#2C2A28 0%,#3A3633 100%)", padding: "16px 18px", display: "flex", alignItems: "center", gap: 12 }}>
+          {CURVAS_CARNET}
+          <FotoCarnet nombre={j.fullName} foto={foto} size={52} radius={14} style={{ position: "relative", border: "2px solid rgba(255,255,255,.9)" }} />
+          <div style={{ position: "relative", minWidth: 0, flex: 1 }}>
+            <div style={{ font: "800 16px/1.2 var(--display)", color: "#fff" }}>{j.fullName}</div>
+            <div style={{ font: "500 12px/1.3 var(--sans)", color: "rgba(255,255,255,.7)", marginTop: 3 }}>{j.position || "Jornal"} · <span style={{ fontFamily: "var(--mono)", color: "#F2B48A" }}>Jornal</span></div>
+          </div>
+          <button onClick={cerrar} aria-label="Cerrar" style={{ position: "relative", width: 34, height: 34, borderRadius: "50%", border: "none", background: "rgba(255,255,255,.14)", color: "#fff", fontSize: 16, cursor: "pointer", flexShrink: 0 }}>✕</button>
+        </div>
+        <div style={{ flex: 1, overflowY: "auto", padding: "4px 20px 16px" }}>
+          {bloque("Trabajo", [
+            fila("Empresa", EMPRESA_JORNALES === "subterra" ? "Subterra" : "Geotecnica"),
+            fila("Modalidad", "Jornal · pago por día, sin contrato"),
+            fila(proyectosDeJornal(j).length > 1 ? "Proyectos" : "Proyecto", textoProyectos(j) || "Sin proyecto"),
+            fila("Estado", j.status === "inactive" ? `Ya no trabaja${j.fechaSalida ? ` · último día ${fechaCorta(j.fechaSalida)}` : ""}` : "Activo"),
+            fila("Motivo de salida", j.status === "inactive" ? j.motivoSalida : null),
+            fila("Registrado", j.createdAt ? `${fechaCorta(j.createdAt.slice(0, 10))}${j.createdBy ? ` · ${j.createdBy}` : ""}` : null),
+          ])}
+          {bloque("Identidad", [fila(esSV ? "DUI" : "Identidad", formatoDni(j.dni) || j.dni), fila("Identidad escaneada", tieneIdentidad(j) ? "Sí" : "Falta escanear")])}
+          {bloque("Contacto", [fila("Teléfono", j.phone)])}
+          {verPago && bloque("Pago", [fila("Pago por día", fmtL(j.salarioDia)), fila("Hora extra", `${fmtL(valorHora(j.salarioDia))} (el día ÷ 8)`)])}
+          {bloque("Notas", j.notas ? <div style={{ fontSize: 13, color: CHARCOAL, lineHeight: 1.45, padding: "6px 0" }}>{j.notas}</div> : null)}
+          <div style={{ marginTop: 16 }}>
+            <div className="gt-label" style={{ color: ORANGE_DARK, fontSize: 9, marginBottom: 8 }}>Identidad escaneada</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>{marco(frente, "Frente")}{marco(reverso, "Reverso")}</div>
+          </div>
+        </div>
+        <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 10, padding: "12px 18px", borderTop: "1px solid rgba(44,42,40,.07)", background: "rgba(249,249,248,.9)" }}>
+          {puedeEditar && <button className="gt-btn gt-btn-primario" onClick={() => { onEditar(); }} style={{ marginLeft: "auto", minHeight: 40, padding: "10px 20px", fontSize: 13.5 }}>Editar ficha</button>}
+        </div>
+      </div>} />
+    {visor && <VisorArchivo archivo={visor} onClose={() => setVisor(null)} />}
+  </>;
 }
 
 // verPago = false (16-dic-2026, Gerson): Jorge ve las fichas SIN cuánto ganan.
@@ -435,8 +482,9 @@ export function FichasJornales({ q = "", rol, user, proyectos = [], verPago = tr
       {puedeEditar && btn("+ Nuevo jornal", () => setModal({ t: "nuevo" }), { c: ORANGE_DARK, lleno: true, chico: true })}
     </div>
     {vista.length === 0 ? <div className="gt-vidrio" style={{ padding: 36, textAlign: "center", fontSize: 13.5, color: "#6E6862" }}>{lista.length === 0 ? "Todavía no hay jornales registrados. Los ingenieros también los pueden agregar desde Mi RRHH → Asistencia de campo." : "Nadie coincide."}</div>
-      : <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? 158 : 210}px, 1fr))`, gap: isMobile ? 10 : 16 }}>{vista.map((j, i) => <TarjetaJornal key={j.id} j={j} i={i} verPago={verPago} onClick={() => setModal({ t: "ver", j })} />)}</div>}
-    {modal?.t === "ver" && <Modal title="Ficha del jornal" onClose={() => setModal(null)}><JornalDetalle j={lista.find(x => x.id === modal.j.id) || modal.j} puedeEditar={puedeEditar || soloCampo} verPago={verPago} onEditar={() => setModal({ t: soloCampo ? "campo" : "editar", j: lista.find(x => x.id === modal.j.id) || modal.j })} onClose={() => setModal(null)} /></Modal>}
+      : <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${isMobile ? 158 : 210}px, 1fr))`, gap: isMobile ? 10 : 16 }}>{vista.map((j, i) => <TarjetaJornal key={j.id} j={j} i={i} oculto={modal?.t === "ver" && modal.j.id === j.id} onAbrir={(rect) => setModal({ t: "ver", j, rect })} />)}</div>}
+    {modal?.t === "ver" && <CarnetJornalVolteo j={lista.find(x => x.id === modal.j.id) || modal.j} origen={modal.rect} verPago={verPago} puedeEditar={puedeEditar || soloCampo}
+      onCerrado={() => setModal(m => m?.t === "ver" ? null : m)} onEditar={() => setModal({ t: soloCampo ? "campo" : "editar", j: lista.find(x => x.id === modal.j.id) || modal.j })} />}
     {modal?.t === "campo" && <Modal title="Foto y datos del jornal" onClose={() => setModal(null)} fondoCierra={false}>
       <JornalCampoImpl j={modal.j} todos={lista} onGuardar={(id, c) => guardarCampos(id, c, user.nombre)} onClose={() => setModal(null)} /></Modal>}
     {(modal?.t === "editar" || modal?.t === "nuevo") && <Modal title={modal.t === "nuevo" ? "Nuevo jornal" : "Editar jornal"} wide onClose={() => setModal(null)} fondoCierra={false}>
