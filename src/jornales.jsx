@@ -29,7 +29,9 @@ import { esSV, OPERACION, MONEDA } from "./operacion.js";
 import { safeDynamicImport } from "./lazyLoad.js";
 import { Modal, Chip, C_GRIS, C_VERDE, C_AMARILLO, C_NARANJA, ORANGE, ORANGE_DARK, CHARCOAL, uid, useIsMobile } from "./geocost-ui.jsx";
 import { VisorArchivo } from "./visor-archivo.jsx";
-import { CarnetVolteo, CURVAS_CUERPO, CURVAS_CARNET } from "./carnet-colaborador.jsx";
+import { CarnetVolteo, CURVAS_CUERPO, CURVAS_CARNET, curvasPath, curvasCuerpo, codigoColaborador } from "./carnet-colaborador.jsx";
+import { descargarCarnets } from "./carnet-pdf.js";
+import { LOGO_EMPRESA } from "./reporte-estilo.js";
 import { aplicarCampos, formatoTelefono, CAMPOS_JORNAL_CAMPO } from "./ficha-campo-calc.js";
 import { USERS, ROLE_LABEL, USUARIOS_DE_BAJA } from "./users.js";
 import { admiteSolicitudes } from "./projects.js";
@@ -358,6 +360,22 @@ function JornalCampoImpl({ j, todos, onGuardar, onClose }) {
 // que los empleados"): mismo frente que el carnet de Empleados (franja carbón
 // con curvas, foto, nombre, cargo, código abajo) y al tocarlo vuela al centro
 // y se VOLTEA (`CarnetVolteo`) mostrando la ficha en el dorso.
+// En el carnet NO dice "Jornal" (Gerson, 18-dic-2026: "que no se vea tan feo").
+const ETIQUETA_CARNET = "Personal por día";
+// Carnet para imprimir (CR80, mismo diseño que el de los empleados).
+export const bajarCarnetsJornales = async (lista, titulo) => {
+  const personas = [];
+  for (const j of lista) {
+    const foto = j.photo?.fileId ? await bajarFoto(j.photo.fileId).catch(() => null) : null;
+    personas.push({
+      nombre: j.fullName, cargo: j.position || "Ayudante", codigo: codigoColaborador(j.fullName, j.dni),
+      docLabel: esSV ? "DUI" : "DNI", doc: formatoDni(j.dni) || j.dni,
+      etiqueta3: "Empresa", valor3: EMPRESA_JORNALES === "subterra" ? "Subterra" : "Geotecnica", etiqueta4: "Modalidad", valor4: ETIQUETA_CARNET,
+      foto, logo: `${import.meta.env.BASE_URL}${LOGO_EMPRESA[EMPRESA_JORNALES] || LOGO_EMPRESA.geotecnica}`, empresa: EMPRESA_JORNALES === "subterra" ? "Subterra" : "Geotecnica",
+    });
+  }
+  return descargarCarnets(personas, { curvasBanda: curvasPath, curvasCuerpo, titulo });
+};
 const iniciales = (n) => String(n || "?").split(" ").filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase();
 const FotoCarnet = ({ nombre, foto, size, radius, style }) => <div style={{ width: size, height: size, borderRadius: radius, flexShrink: 0, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", background: foto ? "#F1F5F9" : "#E9E5E0", color: "#6E6862", font: `800 ${Math.round(size * 0.34)}px/1 var(--display)`, ...(style || {}) }}>
   {foto ? <img src={foto} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : iniciales(nombre)}
@@ -374,7 +392,7 @@ function CarnetJornalFrente({ j, foto, grande = false }) {
         <svg width={18 * s} height={18 * s} viewBox="0 0 56 56" aria-hidden><rect width="56" height="56" rx="14" fill="#E8762D" /><path d="M10 34c6-8 12-8 18-3s12 5 18-3" fill="none" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" /></svg>
         <span style={{ font: `700 ${9 * s}px/1 var(--mono)`, letterSpacing: ".16em", color: "rgba(255,255,255,.85)", textTransform: "uppercase" }}>{EMPRESA_JORNALES === "subterra" ? "Subterra" : "Geotecnica"}</span>
       </div>
-      <span style={{ position: "relative", font: `700 ${9.5 * s}px/1 var(--sans)`, padding: `${4 * s}px ${8 * s}px`, borderRadius: 999, background: "rgba(255,255,255,.14)", color: "#fff" }}>Jornal</span>
+      <span style={{ position: "relative", font: `700 ${9.5 * s}px/1 var(--sans)`, padding: `${4 * s}px ${8 * s}px`, borderRadius: 999, background: "rgba(255,255,255,.14)", color: "#fff" }}>{ETIQUETA_CARNET}</span>
     </div>
     <div style={{ display: "flex", justifyContent: "center", marginTop: -34 * s, position: "relative" }}>
       <div style={{ padding: 3 * s, borderRadius: 22 * s, background: "rgba(255,255,255,.95)", boxShadow: "0 6px 18px rgba(44,42,40,.18)" }}>
@@ -383,7 +401,7 @@ function CarnetJornalFrente({ j, foto, grande = false }) {
     </div>
     <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", padding: `${10 * s}px ${14 * s}px ${12 * s}px`, gap: 3 * s, position: "relative" }}>
       <div style={{ font: `800 ${14.5 * s}px/1.22 var(--display)`, color: CHARCOAL, letterSpacing: "-.01em", wordBreak: "break-word" }}>{j.fullName || "—"}</div>
-      <div style={{ font: `500 ${12 * s}px/1.3 var(--sans)`, color: "#6E6862" }}>{j.position || "Jornal"}</div>
+      <div style={{ font: `500 ${12 * s}px/1.3 var(--sans)`, color: "#6E6862" }}>{j.position || "Ayudante"}</div>
       <div style={{ flex: 1 }} />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", marginTop: 10 * s, paddingTop: 9 * s, borderTop: "1px solid rgba(44,42,40,.07)", gap: 6 }}>
         <span style={{ font: `700 ${10.5 * s}px/1 var(--mono)`, color: tieneIdentidad(j) ? "var(--naranja-texto-chico, #A94E16)" : "#B03024", letterSpacing: ".02em", whiteSpace: "nowrap" }}>{tieneIdentidad(j) ? (formatoDni(j.dni) || j.dni) : "Falta ID"}</span>
@@ -407,6 +425,7 @@ function TarjetaJornal({ j, onAbrir, i, oculto }) {
 function CarnetJornalVolteo({ j, origen, onCerrado, puedeEditar, verPago, onEditar }) {
   const foto = useFoto(j.photo?.fileId), frente = useFoto(j.dniFrente?.fileId), reverso = useFoto(j.dniReverso?.fileId);
   const [visor, setVisor] = useState(null);
+  const [bajando, setBajando] = useState(false);
   const fila = (l, v) => v ? <div key={l} style={{ display: "flex", justifyContent: "space-between", gap: 14, padding: "8px 0", borderBottom: "1px solid rgba(44,42,40,.06)" }}>
     <span style={{ font: "500 12.5px/1.3 var(--sans)", color: "#6E6862", flexShrink: 0 }}>{l}</span>
     <span style={{ font: "600 13px/1.3 var(--sans)", color: CHARCOAL, textAlign: "right", minWidth: 0, wordBreak: "break-word" }}>{v}</span>
@@ -427,14 +446,14 @@ function CarnetJornalVolteo({ j, origen, onCerrado, puedeEditar, verPago, onEdit
           <FotoCarnet nombre={j.fullName} foto={foto} size={52} radius={14} style={{ position: "relative", border: "2px solid rgba(255,255,255,.9)" }} />
           <div style={{ position: "relative", minWidth: 0, flex: 1 }}>
             <div style={{ font: "800 16px/1.2 var(--display)", color: "#fff" }}>{j.fullName}</div>
-            <div style={{ font: "500 12px/1.3 var(--sans)", color: "rgba(255,255,255,.7)", marginTop: 3 }}>{j.position || "Jornal"} · <span style={{ fontFamily: "var(--mono)", color: "#F2B48A" }}>Jornal</span></div>
+            <div style={{ font: "500 12px/1.3 var(--sans)", color: "rgba(255,255,255,.7)", marginTop: 3 }}>{j.position || "Jornal"} · <span style={{ fontFamily: "var(--mono)", color: "#F2B48A" }}>{codigoColaborador(j.fullName, j.dni) || ETIQUETA_CARNET}</span></div>
           </div>
           <button onClick={cerrar} aria-label="Cerrar" style={{ position: "relative", width: 34, height: 34, borderRadius: "50%", border: "none", background: "rgba(255,255,255,.14)", color: "#fff", fontSize: 16, cursor: "pointer", flexShrink: 0 }}>✕</button>
         </div>
         <div style={{ flex: 1, overflowY: "auto", padding: "4px 20px 16px" }}>
           {bloque("Trabajo", [
             fila("Empresa", EMPRESA_JORNALES === "subterra" ? "Subterra" : "Geotecnica"),
-            fila("Modalidad", "Jornal · pago por día, sin contrato"),
+            fila("Modalidad", "Personal por día · sin contrato"),
             fila(proyectosDeJornal(j).length > 1 ? "Proyectos" : "Proyecto", textoProyectos(j) || "Sin proyecto"),
             fila("Estado", j.status === "inactive" ? `Ya no trabaja${j.fechaSalida ? ` · último día ${fechaCorta(j.fechaSalida)}` : ""}` : "Activo"),
             fila("Motivo de salida", j.status === "inactive" ? j.motivoSalida : null),
@@ -450,6 +469,7 @@ function CarnetJornalVolteo({ j, origen, onCerrado, puedeEditar, verPago, onEdit
           </div>
         </div>
         <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 10, padding: "12px 18px", borderTop: "1px solid rgba(44,42,40,.07)", background: "rgba(249,249,248,.9)" }}>
+          <button className="gt-btn" disabled={bajando} onClick={async () => { setBajando(true); try { await bajarCarnetsJornales([j]); } catch (e) { alert("No se pudo armar el carnet: " + (e?.message || e)); } finally { setBajando(false); } }} style={{ minHeight: 40, padding: "10px 16px", fontSize: 13.5 }}>{bajando ? "Armando…" : "Descargar carnet"}</button>
           {puedeEditar && <button className="gt-btn gt-btn-primario" onClick={() => { onEditar(); }} style={{ marginLeft: "auto", minHeight: 40, padding: "10px 20px", fontSize: 13.5 }}>Editar ficha</button>}
         </div>
       </div>} />
@@ -463,6 +483,7 @@ export function FichasJornales({ q = "", rol, user, proyectos = [], verPago = tr
   const { lista, error, cargar, guardar, guardarCampos } = useJornaleros();
   const [filtro, setFiltro] = useState("activos");
   const [modal, setModal] = useState(null); // {t:"ver"|"editar"|"nuevo", j}
+  const [bajandoTodos, setBajandoTodos] = useState(false);
   const puedeEditar = ROLES_RRHH_JORNAL.includes(rol);
   if (!lista) return <div className="gt-vidrio" style={{ padding: 30, textAlign: "center", fontSize: 13, color: "#6E6862" }}>Cargando jornales…</div>;
   const qq = q.trim().toLowerCase();
@@ -479,6 +500,7 @@ export function FichasJornales({ q = "", rol, user, proyectos = [], verPago = tr
       <span style={{ fontSize: 12.5, color: "#8A847D" }}>Personal por día · sin contrato · lo paga {EMPRESA_JORNALES === "subterra" ? "Subterra" : "Geotecnica"}</span>
       <div style={{ flex: 1 }} />
       <span role="button" title="Volver a leer de la nube" aria-label="Actualizar" className="gt-circulo" onClick={cargar} style={{ width: 38, height: 38, fontSize: 15 }}>↻</span>
+      {vista.length > 0 && btn(bajandoTodos ? "Armando…" : `Carnets (${vista.length})`, async () => { if (bajandoTodos) return; if (vista.length > 1 && !confirm(`¿Bajar ${vista.length} carnets en un PDF (uno por hoja)?`)) return; setBajandoTodos(true); try { await bajarCarnetsJornales(vista, "Personal_por_dia"); } catch (e) { alert("No se pudo armar el carnet: " + (e?.message || e)); } finally { setBajandoTodos(false); } }, { chico: true, disabled: bajandoTodos })}
       {puedeEditar && btn("+ Nuevo jornal", () => setModal({ t: "nuevo" }), { c: ORANGE_DARK, lleno: true, chico: true })}
     </div>
     {vista.length === 0 ? <div className="gt-vidrio" style={{ padding: 36, textAlign: "center", fontSize: 13.5, color: "#6E6862" }}>{lista.length === 0 ? "Todavía no hay jornales registrados. Los ingenieros también los pueden agregar desde Mi RRHH → Asistencia de campo." : "Nadie coincide."}</div>

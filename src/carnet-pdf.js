@@ -141,8 +141,10 @@ export const dibujarCarnet = async (p, { curvasBanda, curvasCuerpo } = {}) => {
   const r1 = sep + k(3.2), r2 = r1 + k(7.3);
   celda(xIzq, r1, xDer - xIzq - k(1.5), "Código", p.codigo, true);
   celda(xDer, r1, W - xDer - k(4), p.docLabel || "DNI", p.doc, false);
-  celda(xIzq, r2, xDer - xIzq - k(1.5), "Sexo", p.sexo);
-  celda(xDer, r2, W - xDer - k(4), "Departamento", p.departamento);
+  // 18-dic-2026: el personal por día no lleva sexo ni departamento: manda sus
+  // propias etiquetas (`etiqueta3`/`valor3`, `etiqueta4`/`valor4`).
+  celda(xIzq, r2, xDer - xIzq - k(1.5), p.etiqueta3 || "Sexo", p.etiqueta3 ? p.valor3 : p.sexo);
+  celda(xDer, r2, W - xDer - k(4), p.etiqueta4 || "Departamento", p.etiqueta4 ? p.valor4 : p.departamento);
   // Código de barras
   if (p.codigo) {
     const anchos = anchosCode128(p.codigo);

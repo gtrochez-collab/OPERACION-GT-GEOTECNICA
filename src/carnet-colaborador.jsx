@@ -36,8 +36,18 @@ const curvasDe = (W, H, N, M, seed, niveles, nivelNaranja) => {
   };
   return { tenues: niveles.map(nivel).join(""), naranja: nivelNaranja != null ? nivel(nivelNaranja) : "", W, H };
 };
-const curvasPath = curvasDe(240, 70, 56, 17, 20261023, [.34, .40, .46, .52, .58, .64], .49);
-const curvasCuerpo = curvasDe(240, 200, 60, 50, 20261024, [.30, .36, .42, .48, .54, .60, .66, .72], .51);
+export const curvasPath = curvasDe(240, 70, 56, 17, 20261023, [.34, .40, .46, .52, .58, .64], .49);
+export const curvasCuerpo = curvasDe(240, 200, 60, 50, 20261024, [.30, .36, .42, .48, .54, .60, .66, .72], .51);
+/** Código del colaborador (copia de `genEmpCode` de HRModule): 1ª letra del
+ *  nombre + 1ª del primer apellido + últimos 5 dígitos de la identidad. */
+export const codigoColaborador = (fullName, dni) => {
+  if (!fullName || !dni) return "";
+  const parts = String(fullName).trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "";
+  const surnameIdx = parts.length <= 3 ? parts.length - 1 : parts.length - 2;
+  const last5 = String(dni).replace(/[^\d]/g, "").slice(-5).padStart(5, "0");
+  return `${(parts[0][0] || "").toUpperCase()}${(parts[surnameIdx][0] || "").toUpperCase()}${last5}`;
+};
 export const CURVAS_CUERPO = (
   <svg viewBox={`0 0 ${curvasCuerpo.W} ${curvasCuerpo.H}`} preserveAspectRatio="xMidYMid slice" aria-hidden style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}>
     <path d={curvasCuerpo.tenues} fill="none" stroke="rgba(232,118,45,.13)" strokeWidth=".6" strokeLinecap="round" />
