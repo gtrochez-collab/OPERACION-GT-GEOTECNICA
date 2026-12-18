@@ -32,7 +32,7 @@ import { VisorArchivo } from "./visor-archivo.jsx";
 import {
   CATEGORIAS, categoriaDe, esHerramienta, TIPOS_HERRAMIENTA, tipoHerramientaLabel, estadosDe, estadoInicial, estadoLabel,
   ubicacionesDe, nombreUbicacion, TIPO_UBICACION, sugerirExistentes, siguientesCodigos, codigoDeTexto, esCodigo,
-  stockDe, stockEn, ubicacionesConStock, aplicarMovimiento, textoMovimiento, keyMovimientos, ACCIONES,
+  stockDe, stockEn, ubicacionesConStock, aplicarMovimiento, textoMovimiento, keyMovimientos, ACCIONES, puedeEditarArticulo, registroEliminado, K_ELIMINADOS,
   permisosDe, puedeCrearUbicacion, resumenInventario, buscarItems, UNIDADES, num, plantillaCSV, parseTabla, prepararImportacion,
   esCaja, PREFIJO_CAJA, prefijoDe, CONTENIDOS_CAJA, MARCAS_CAJA, TAMANOS_CAJA, tamanoLabel, nombreCaja, nivelCaja, estantesDe, nombreEstante, textoEstante, resumenCajas,
   PREFIJO_UBIC, PREFIJO_EST, MUEBLES, muebleLabel, codigoNivel, nivelesDe, resolverCodigo, posicionDe, itemsEnUbicacion, itemsEnEstante, itemsEnNivel, itemsSinEstante, resumenDe, movimientosDe,
@@ -534,7 +534,7 @@ function UbicacionFormImpl({ ubicacion, usuarios, responsableInicial = "", onSav
 // ═══════════════════════════════════════════════════════════════════════════
 // FICHA de un artículo (modal) — a nivel de módulo
 // ═══════════════════════════════════════════════════════════════════════════
-function FichaImpl({ item, ubicaciones, emps, maquinas, estantes, perms: permsBase, puedeEn = () => true, onAccion, onEditar, onEliminar, onEtiqueta, verFoto, ocupado, isMobile, movs, accionInicial = "" }) {
+function FichaImpl({ item, ubicaciones, emps, maquinas, estantes, perms: permsBase, puedeEn = () => true, userKey = "", onAccion, onEditar, onEliminar, onEtiqueta, verFoto, ocupado, isMobile, movs, accionInicial = "" }) {
   const [accion, setAccion] = useState(null);   // entrada | salida | mover | ajustar | asignar | maquina
   const [f, setF] = useState({});
   const [qr, setQr] = useState(null);
@@ -554,6 +554,8 @@ function FichaImpl({ item, ubicaciones, emps, maquinas, estantes, perms: permsBa
   const ubEditables = ubicaciones.filter(x => puedeEn(x.id));
   const salidaDesde = item.tipo === "cantidad" ? enUbic.filter(x => puedeEn(x.id)) : [];
   const perms = { ...permsBase, ...(enMia ? {} : { mover: false, asignar: false, estado: false, editar: false, ajustar: false, eliminar: false }), cargar: permsBase.cargar && (item.tipo === "cantidad" ? ubEditables.length > 0 : enMia) };
+  // 18-dic-2026 (Gerson): también edita lo que cargó él mismo, esté donde esté.
+  perms.editar = puedeEditarArticulo({ perms: permsBase, enMia, item, username: userKey });
   const soloMirar = permsBase.cargar && !enMia;
   const estantesDestino = estantesDe(estantes, f.a || item.ubicacionId);
   const nombreEst = (id) => estantes.find(e => e.id === id)?.nombre || "";
@@ -990,6 +992,8 @@ export default function GeoInventoryModule({ userRole, userName, userKey, onBack
   const toggleGrupo = (k) => setCerradosRaw(p => { const n = p.includes(k) ? p.filter(x => x !== k) : [...p, k]; try { localStorage.setItem("gt-inv-grupos-cerrados", JSON.stringify(n)); } catch {} return n; });
   const [movUbic, setMovUbic] = useState("");
   const [movTipo, setMovTipo] = useState("");
+  const [eliminados, setEliminados] = useState(null);
+  useEffect(() => { if (sec !== "movimientos" || !perms.config || eliminados) return; store.getCloud(K_ELIMINADOS).then(c => setEliminados(Array.isArray(c) ? c : [])).catch(() => {}); }, [sec, perms.config]); // eslint-disable-line react-hooks/exhaustive-deps
   const [qUbic, setQUbic] = useState("");
   const anchoGrande = !useIsMobile(1000);
   const usuarios = [...USERS.filter(x => x.role !== "marcaje"), ...usuariosNube].map(x => ({ username: x.username, label: x.label, role: x.role }));
@@ -1128,9 +1132,22 @@ export default function GeoInventoryModule({ userRole, userName, userKey, onBack
     });
     if (r) setModal(null);
   };
+  // 18-dic-2026 (Gerson: "si borran un ítem, quiero yo saber, siempre"): antes
+  // de eliminar se pide el motivo y se escribe en `inv-eliminados` (registro
+  // permanente, solo se agrega). Si ese registro no se guarda, NO se elimina.
   const eliminarArticulo = async (item) => {
-    if (!confirm(`¿Eliminar ${item.codigo} · ${item.nombre}?\n\nDeja de verse en el inventario (queda en el historial quién lo eliminó).`)) return;
-    const ok = await accionSobre(item, { accion: "eliminar" });
+    const motivo = prompt(`¿Por qué se elimina ${item.codigo} · ${item.nombre}?\n\nDeja de verse en el inventario y queda registrado quién lo eliminó, cuándo y por qué.`);
+    if (motivo == null) return;
+    if (!String(motivo).trim()) { alert("Escribí el motivo para poder eliminarlo."); return; }
+    try {
+      const reg = registroEliminado(item, { ...quien(), motivo });
+      const c = await store.getCloud(K_ELIMINADOS); const arr = Array.isArray(c) ? c : [];
+      const ok = await store.set(K_ELIMINADOS, [...arr.filter(x => x.id !== reg.id), reg]);
+      const back = ok ? await store.getCloud(K_ELIMINADOS) : null;
+      if (!Array.isArray(back) || !back.some(x => x.id === reg.id)) throw new Error("No se pudo guardar el registro de eliminados.");
+      setEliminados(back);
+    } catch (e) { alert((e?.message || String(e)) + "\n\nNo se eliminó."); return; }
+    const ok = await accionSobre(item, { accion: "eliminar", motivo });
     if (ok) setModal(null);
   };
   const guardarUbicacion = async (ubicacion, f) => {
@@ -1664,8 +1681,9 @@ export default function GeoInventoryModule({ userRole, userName, userKey, onBack
       <div className="gt-vidrio" style={{ padding: isMobile ? 10 : 14, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <select value={movUbic} onChange={e => setMovUbic(e.target.value)} style={{ ...CTRL, width: "auto", minHeight: 44, borderRadius: 999, maxWidth: 260, fontWeight: 700 }}><option value="">{perms.soloLoSuyo ? "Mis proyectos" : "Todas las ubicaciones"}</option>{(perms.soloLoSuyo ? misProyectosUbic : ubicaciones).map(u2 => <option key={u2.id} value={u2.id}>{u2.nombre}</option>)}</select>
         <Buscador value={movQ} onChange={setMovQ} placeholder="Buscar por artículo, código o persona" /><span style={{ fontSize: 12, color: "var(--text-3)", whiteSpace: "nowrap" }}>{lista.length}</span>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", width: "100%" }}>{TIPOS_MOV.map(([id, label, f]) => pillBtn(label, movTipo === id, () => setMovTipo(id), { n: base.filter(f).length, key: id || "todo" }))}</div>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", width: "100%" }}>{TIPOS_MOV.map(([id, label, f]) => pillBtn(label, movTipo === id, () => setMovTipo(id), { n: base.filter(f).length, key: id || "todo" }))}{perms.config && pillBtn("Eliminados", movTipo === "eliminados", () => setMovTipo("eliminados"), { n: (eliminados || []).length, c: C_ROJO.color, key: "eliminados" })}</div>
       </div>
+      {movTipo === "eliminados" ? renderEliminados() : <>
       {lista.length === 0 && <Vacio>Sin movimientos todavía.</Vacio>}
       {Object.keys(porDia).map(d => { const sal = salidasDe(porDia[d]); return <div key={d} className="gt-vidrio" style={{ padding: isMobile ? 12 : 16, display: "flex", flexDirection: "column", gap: 4 }}>
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
@@ -1676,13 +1694,32 @@ export default function GeoInventoryModule({ userRole, userName, userKey, onBack
         {porDia[d].map(m => <FilaMov key={m.id} m={m} ubicaciones={ubicaciones} unidad={items.find(i => i.id === m.itemId)?.unidad} isMobile={isMobile} onClick={() => { if (items.some(i => i.id === m.itemId)) setModal({ t: "ficha", id: m.itemId }); }} />)}
       </div>; })}
       <div style={{ display: "flex", justifyContent: "center" }}><Btn variant="ghost" onClick={cargarMesAnterior}>Cargar un mes más atrás</Btn></div>
+      </>}
+    </div>;
+  };
+  // Registro permanente de lo eliminado (18-dic-2026): solo admin y tesorería.
+  const renderEliminados = () => {
+    if (!eliminados) return <Vacio>Cargando…</Vacio>;
+    const q = movQ.toLowerCase();
+    const l = eliminados.filter(e => !q || `${e.codigo} ${e.nombre} ${e.byName} ${e.motivo}`.toLowerCase().includes(q)).sort((x, y) => String(y.at).localeCompare(String(x.at)));
+    if (!l.length) return <Vacio>{eliminados.length ? "Nada con esa búsqueda." : "No se ha eliminado ningún artículo."}</Vacio>;
+    return <div className="gt-vidrio" style={{ padding: isMobile ? 12 : 16, display: "flex", flexDirection: "column" }}>
+      {l.map(e => <div key={e.id} style={{ display: "flex", gap: 12, alignItems: "flex-start", padding: "10px 0", borderTop: "1px solid rgba(44,42,40,.07)", flexWrap: isMobile ? "wrap" : "nowrap" }}>
+        <Chip c={C_ROJO} style={{ flexShrink: 0 }}>Eliminado</Chip>
+        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
+          <div style={{ fontSize: 14.5, fontWeight: 800, color: CHARCOAL }}><span style={{ fontFamily: "var(--mono)", fontSize: 12, color: "var(--text-3)", marginRight: 6 }}>{e.codigo}</span>{e.nombre}</div>
+          <div style={{ fontSize: 12.5, color: "var(--text-2)" }}>{e.tipo === "cantidad" ? Object.entries(e.copia?.stock || {}).filter(([, n]) => num(n) > 0).map(([u2, n]) => `${fmtN(n)} ${e.copia?.unidad || ""} en ${nombreUbicacion(ubicaciones, u2)}`).join(" · ") || "Sin existencias" : nombreUbicacion(ubicaciones, e.copia?.ubicacionId)}{e.creadoPor ? ` · lo cargó ${e.creadoPor}` : ""}</div>
+          {e.motivo && <div style={{ fontSize: 12.5, color: "var(--text-2)", background: "rgba(44,42,40,.04)", borderRadius: 10, padding: "6px 10px" }}>{e.motivo}</div>}
+        </div>
+        <div style={{ textAlign: "right", flexShrink: 0, fontSize: 12, color: "var(--text-3)", lineHeight: 1.45 }}><div style={{ fontFamily: "var(--mono)", color: "var(--text-2)" }}>{fmtDT(e.at)}</div><div>{e.byName || e.by}</div></div>
+      </div>)}
     </div>;
   };
 
   const renderModal = () => {
     if (!modal) return null;
     const m = modal;
-    if (m.t === "ficha") { const it = items.find(i => i.id === m.id); if (!it) return null; return <Modal title={it.codigo} onClose={() => setModal(null)} wide><FichaImpl item={it} ubicaciones={ubicaciones} emps={emps} maquinas={maquinas} estantes={estantes} perms={perms} puedeEn={puedeEn} ocupado={ocupado} isMobile={isMobile} movs={movs} verFoto={verFoto} accionInicial={m.accion || ""} onAccion={accionSobre} onEditar={(it2) => setModal({ t: "editar", id: it2.id })} onEliminar={eliminarArticulo} onEtiqueta={(it2) => etiquetas([it2], it2.codigo)} /></Modal>; }
+    if (m.t === "ficha") { const it = items.find(i => i.id === m.id); if (!it) return null; return <Modal title={it.codigo} onClose={() => setModal(null)} wide><FichaImpl item={it} ubicaciones={ubicaciones} emps={emps} maquinas={maquinas} estantes={estantes} perms={perms} puedeEn={puedeEn} userKey={userKey} ocupado={ocupado} isMobile={isMobile} movs={movs} verFoto={verFoto} accionInicial={m.accion || ""} onAccion={accionSobre} onEditar={(it2) => setModal({ t: "editar", id: it2.id })} onEliminar={eliminarArticulo} onEtiqueta={(it2) => etiquetas([it2], it2.codigo)} /></Modal>; }
     if (m.t === "editar") { const it = items.find(i => i.id === m.id); if (!it) return null; return <Modal title={`Editar ${it.codigo}`} onClose={() => setModal({ t: "ficha", id: it.id })}><EditarFormImpl item={it} ocupado={ocupado} isMobile={isMobile} onSave={(f) => editarArticulo(it, f)} onClose={() => setModal({ t: "ficha", id: it.id })} /></Modal>; }
     if (m.t === "ubicacion") return <Modal title={m.u ? `${m.u.nombre}` : "Nueva oficina"} onClose={() => setModal(null)}><UbicacionFormImpl ubicacion={m.u} usuarios={usuarios} responsableInicial={perms.alcance === "propias" ? userKey : ""} ocupado={ocupado} onSave={(f) => guardarUbicacion(m.u, f)} onClose={() => setModal(null)} /></Modal>;
     if (m.t === "importar") return <Modal title="Importar desde Excel" onClose={() => setModal(null)} wide><ImportarFormImpl ubicaciones={ubicacionesMias} ubicFija={ubicFija} emps={emps} ocupado={ocupado} onImportar={importar} onClose={() => setModal(null)} /></Modal>;

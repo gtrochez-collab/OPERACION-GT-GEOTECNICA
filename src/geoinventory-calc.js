@@ -258,6 +258,17 @@ const restarDias = (iso, n) => new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5,
 export const ultimoDiaConteo = (hoy) => { for (let i = 0; i < 7; i++) { const d = restarDias(hoy, i); const w = dowISO(d); if (w === 1 || w === 4) return d; } return hoy; };
 /** ¿El conteo de esta fecha (YYYY-MM-DD) cubre el último día obligatorio? */
 export const conteoAlDia = (fechaConteo, hoy) => !!fechaConteo && fechaConteo >= ultimoDiaConteo(hoy);
+/** Edición con historial (18-dic-2026, Gerson): el movimiento guarda QUÉ
+ *  campos cambiaron (`cambios`) y, de los de texto, el valor de antes y el de
+ *  después (`detalle [{campo, antes, despues}]`), así se ve qué se corrigió. */
+const CAMPOS_DETALLE = ["nombre", "categoria", "marca", "modelo", "serie", "notas", "unidad", "estante", "condicion", "estado"];
+const CAMPO_LABEL = { nombre: "nombre", categoria: "categoría", marca: "marca", modelo: "modelo", serie: "serie", notas: "notas", unidad: "unidad", estante: "estante", condicion: "condición", estado: "estado" };
+const movEditar = (item, m, base) => {
+  const cambios = m.cambios || {};
+  const txt = (v) => (v == null ? "" : String(v));
+  const detalle = CAMPOS_DETALLE.filter(k => k in cambios && txt(cambios[k]) !== txt(item[k])).map(k => ({ campo: k, antes: txt(item[k]), despues: txt(cambios[k]) }));
+  return { item: { ...item, ...cambios }, mov: { ...base, cambios: Object.keys(cambios), ...(detalle.length ? { detalle } : {}) } };
+};
 export const aplicarMovimiento = (item, m, { by = "", byName = "", at = new Date().toISOString(), id = "" } = {}) => {
   if (!item) return { error: "No existe el artículo." };
   const base = { id: id || `${at}-${Math.random().toString(36).slice(2, 7)}`, at, by, byName, itemId: item.id, codigo: item.codigo, nombre: item.nombre, accion: m.accion, motivo: String(m.motivo || "").trim() };
@@ -336,7 +347,7 @@ export const aplicarMovimiento = (item, m, { by = "", byName = "", at = new Date
       if (m.estanteId) posiciones[m.en] = { estanteId: m.estanteId, nivel: String(m.nivel || "1") }; else delete posiciones[m.en];
       return { item: { ...item, posiciones }, mov: { ...base, en: m.en, deEstante: antes.estanteId || "", deNivel: antes.nivel || "", aEstante: m.estanteId || "", aNivel: m.estanteId ? String(m.nivel || "1") : "" } };
     }
-    if (m.accion === "editar") return { item: { ...item, ...m.cambios }, mov: { ...base, cambios: Object.keys(m.cambios || {}) } };
+    if (m.accion === "editar") return movEditar(item, m, base);
     if (m.accion === "eliminar") return { item: { ...item, eliminado: true, eliminadoAt: at, eliminadoPor: byName || by }, mov: base };
     return { error: "Esa acción no aplica a un artículo por cantidad." };
   }
@@ -370,7 +381,7 @@ export const aplicarMovimiento = (item, m, { by = "", byName = "", at = new Date
       const nx = { ...item, ubicacionId: a, estanteId: m.estanteId ?? (a === item.ubicacionId ? item.estanteId : ""), nivel: m.nivel ?? (a === item.ubicacionId ? item.nivel : "") };
       return { item: nx, mov: { ...base, de: item.ubicacionId || "", a, cantidad: num(caja.cantidad), deEstante: item.estanteId || "", deNivel: item.nivel || "", aEstante: nx.estanteId || "", aNivel: nx.nivel || "" } };
     }
-    if (m.accion === "editar") return { item: { ...item, ...m.cambios }, mov: { ...base, cambios: Object.keys(m.cambios || {}) } };
+    if (m.accion === "editar") return movEditar(item, m, base);
     if (m.accion === "eliminar") return { item: { ...item, eliminado: true, eliminadoAt: at, eliminadoPor: byName || by }, mov: base };
     return { error: "Esa acción no aplica a una caja." };
   }
@@ -397,7 +408,7 @@ export const aplicarMovimiento = (item, m, { by = "", byName = "", at = new Date
     const nx = { ...item, asignadoA: m.empId || "", asignadoNombre: m.empId ? (m.empNombre || "") : "" };
     return { item: nx, mov: { ...base, asignadoDe: item.asignadoA || "", asignadoDeNombre: item.asignadoNombre || "", asignadoA: nx.asignadoA, asignadoNombre: nx.asignadoNombre } };
   }
-  if (m.accion === "editar") return { item: { ...item, ...m.cambios }, mov: { ...base, cambios: Object.keys(m.cambios || {}) } };
+  if (m.accion === "editar") return movEditar(item, m, base);
   if (m.accion === "eliminar") return { item: { ...item, eliminado: true, eliminadoAt: at, eliminadoPor: byName || by }, mov: base };
   return { error: "Esa acción no aplica a un artículo individual." };
 };
@@ -417,7 +428,7 @@ export const textoMovimiento = (m, ubicaciones = []) => {
     case "ajuste": return `${num(m.antes).toLocaleString("es-HN")} → ${num(m.despues).toLocaleString("es-HN")} en ${u(m.en)}`;
     case "estado": return `${m.estadoDe || "—"} → ${m.estadoA}${m.maquinaNombre ? ` (${m.maquinaNombre})` : ""}`;
     case "asignar": return m.asignadoA ? `Asignado a ${m.asignadoNombre}` : `Devuelto por ${m.asignadoDeNombre || "—"}`;
-    case "editar": return `Editado: ${(m.cambios || []).join(", ")}`;
+    case "editar": return m.detalle?.length ? `Editado: ${m.detalle.map(d => `${CAMPO_LABEL[d.campo] || d.campo} «${d.antes || "—"}» → «${d.despues || "—"}»`).join(" · ")}` : `Editado: ${(m.cambios || []).join(", ")}`;
     case "eliminar": return "Eliminado";
     default: return m.accion;
   }
@@ -459,6 +470,22 @@ export const permisosDe = (role) => {
  *  el responsable o quitar estantes sigue siendo de `perms.ubicaciones`. */
 const CREAN_UBICACIONES = ["oscarpaz", "jose.sierra"];
 export const puedeCrearUbicacion = (perms, username) => !!perms?.ubicaciones || (!!perms?.cargar && CREAN_UBICACIONES.includes(username));
+/** ¿Puede EDITAR la ficha de este artículo? (18-dic-2026, Gerson: "que Óscar Paz
+ *  y José Andrés puedan editar los ítems que carguen"). Con permiso de editar:
+ *  lo que está en sus ubicaciones (`enMia`) y, además, TODO lo que cargó él
+ *  mismo (`createdBy`), esté donde esté. Eliminar NO cambia: solo admin y
+ *  tesorería. */
+export const puedeEditarArticulo = ({ perms, enMia, item, username }) => !!perms?.editar && (!!enMia || (!!username && item?.createdBy === username));
+/** Registro PERMANENTE de lo eliminado (18-dic-2026, Gerson: "si borran un ítem,
+ *  quiero yo saber, siempre"). Key `inv-eliminados`, solo se agrega, nunca se
+ *  borra. Lleva quién, cuándo, el motivo y una copia del artículo como estaba. */
+export const K_ELIMINADOS = "inv-eliminados";
+export const registroEliminado = (item, { by = "", byName = "", at = new Date().toISOString(), motivo = "" } = {}) => ({
+  id: `${at}-${item?.id}`, at, by, byName, motivo: String(motivo || "").trim(),
+  itemId: item?.id, codigo: item?.codigo || "", nombre: item?.nombre || "", tipo: item?.tipo || "", categoria: item?.categoria || "",
+  creadoPor: item?.createdByNombre || item?.createdBy || "", creadoAt: item?.createdAt || "",
+  copia: item ? JSON.parse(JSON.stringify(item)) : null,
+});
 export const ROLES_INVENTARIO = ["admin", "tesoreria", "logistica", "asistente_compras", "costos", "compras_ops", "gerencia", "visor_compras", "residente", "planificacion"];
 
 // ── Resumen del inicio ──

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   ubicacionesDe, siguientesCodigos, codigoDeTexto, sugerirExistentes, parecidoNombre,
-  aplicarMovimiento, stockDe, stockEn, buscarItems, permisosDe, puedeCrearUbicacion, resumenInventario,
+  aplicarMovimiento, puedeEditarArticulo, registroEliminado, stockDe, stockEn, buscarItems, permisosDe, puedeCrearUbicacion, resumenInventario,
   parseTabla, prepararImportacion, textoMovimiento, keyMovimientos,
 } from "../src/geoinventory-calc.js";
 
@@ -202,4 +202,19 @@ test("manejaUbicacion: responsable o ayudante (9-nov-2026)", async () => {
   assert.equal(manejaUbicacion({ id: "x", responsable: "a" }, "b"), false);
   const [almacen] = ubicacionesDe({ guardadas: [{ id: "almacen", ayudantes: ["jonathan.argueta"] }] });
   assert.deepEqual(almacen.ayudantes, ["jonathan.argueta"]);
+});
+
+test("editar: lo que cargó él mismo, aunque esté fuera de sus ubicaciones; y el historial guarda antes y después", () => {
+  const perms = permisosDe("logistica");
+  const item = { id: "i1", codigo: "MAT-0001", nombre: "Cemento", marca: "Cenosa", createdBy: "oscarpaz" };
+  assert.equal(puedeEditarArticulo({ perms, enMia: false, item, username: "oscarpaz" }), true);
+  assert.equal(puedeEditarArticulo({ perms, enMia: false, item, username: "jose.sierra" }), false);
+  assert.equal(puedeEditarArticulo({ perms, enMia: true, item, username: "jose.sierra" }), true);
+  assert.equal(puedeEditarArticulo({ perms: permisosDe("costos"), enMia: true, item, username: "oscarpaz" }), false);
+  assert.equal(perms.eliminar, false);
+  const r = aplicarMovimiento(item, { accion: "editar", cambios: { nombre: "Cemento gris", marca: "Cenosa", notas: "" } }, { by: "oscarpaz", byName: "Oscar Paz" });
+  assert.equal(r.item.nombre, "Cemento gris");
+  assert.deepEqual(r.mov.detalle, [{ campo: "nombre", antes: "Cemento", despues: "Cemento gris" }]);
+  const e = registroEliminado(item, { by: "admin", byName: "Gerson", at: "2026-12-18T10:00:00.000Z", motivo: " duplicado " });
+  assert.equal(e.codigo, "MAT-0001"); assert.equal(e.motivo, "duplicado"); assert.equal(e.creadoPor, "oscarpaz"); assert.equal(e.copia.nombre, "Cemento");
 });
