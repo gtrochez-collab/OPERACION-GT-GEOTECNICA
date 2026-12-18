@@ -1,5 +1,7 @@
 # GeoCore — Sistema de Operaciones de Grupo Geotecnica
 
+> **Trabajo de operación con Gerson** (pagos, bajas, reportes, correos, cambios a la base): leer primero **OPERACION.md** (reglas de trabajo) y usar `ops/sb.mjs` para leer/escribir la base.
+
 **Nombre y marca (15-oct-2026, elegido por Gerson)**: el sistema se llama
 **GeoCore** (el núcleo de todos los módulos Geo). Logo = curvas de nivel
 naranja/blanco sobre carbón (las del login): `public/brand/geocore/`
