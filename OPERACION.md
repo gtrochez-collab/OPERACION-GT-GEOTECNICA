@@ -61,6 +61,15 @@ CLAUDE.md** (ese explica el sistema; este explica cómo se trabaja).
   jsPDF leyendo la base con `ops/sb.mjs`; los archivos de trabajo van en
   `ops/salida/` (no se sube a git).
 
+## Sesiones en la nube (celular)
+- Usar el entorno **operacion-gt-geotecnica** (el único con acceso a la base).
+- **No pueden publicar** (la organización de Claude no tiene GitHub habilitado
+  y Gerson decidió dejarlo así, 18-dic-2026). En la nube: consultas, cálculos,
+  reportes y correcciones a la base. Cambios al código: dejarlos descritos
+  para hacerlos desde la Mac; no insistir con conectar GitHub.
+- Los respaldos de `ops/respaldos/` se borran al cerrar la sesión: antes de un
+  cambio grande a la base, mandarle el respaldo a Gerson por el chat.
+
 ## Al empezar una sesión
 1. `git pull` y `npm install` si hace falta.
 2. Leer CLAUDE.md (al menos la sección del módulo que toca) y este archivo.
