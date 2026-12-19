@@ -824,10 +824,19 @@ function AccesoFormImpl({ acceso, emps, proyectos, tomados, userName, onSave, on
   const [saving, setSaving] = useState(false);
   const u = (k, v) => setF(p => ({ ...p, [k]: v }));
   const emp = emps.find(e => e.id === f.empId) || null;
+  // 19-dic-2026 (Gerson): el personal por día (hr-jornaleros) también puede tener acceso
+  // (ej. María José Cáceres, recepción). Se guarda `jornalId` y `empId` queda vacío.
+  const [jornales, setJornales] = useState([]);
+  useEffect(() => { let vivo = true; store.getCloud("hr-jornaleros").then(l => { if (vivo && Array.isArray(l)) setJornales(l.filter(j => j.status !== "inactive")); }).catch(() => {}); return () => { vivo = false; }; }, []);
+  const jor = jornales.find(j => j.id === f.jornalId) || null;
   const elegirEmp = (id) => {
+    if (String(id).startsWith("j:")) {
+      const j = jornales.find(x => x.id === id.slice(2));
+      if (j) { setF(p => ({ ...p, empId: "", jornalId: j.id, label: j.fullName, username: p.username || usernameSugerido(j.fullName, tomados) })); return; }
+    }
     const e = emps.find(x => x.id === id);
-    if (!e) { setF(p => ({ ...p, empId: "", label: "" })); return; }
-    setF(p => ({ ...p, empId: e.id, label: e.fullName, username: p.username || usernameSugerido(e.fullName, tomados) }));
+    if (!e) { setF(p => ({ ...p, empId: "", jornalId: "", label: "" })); return; }
+    setF(p => ({ ...p, empId: e.id, jornalId: "", label: e.fullName, username: p.username || usernameSugerido(e.fullName, tomados) }));
   };
   const empsOrdenados = [...emps].filter(e => e.status !== "inactive").sort((a, b) => String(a.fullName).localeCompare(String(b.fullName), "es", { sensitivity: "base" }));
   const usernameOk = /^[a-z0-9._-]{3,}$/.test(f.username || "");
@@ -837,10 +846,12 @@ function AccesoFormImpl({ acceso, emps, proyectos, tomados, userName, onSave, on
   const LBL = { fontSize: 11, fontWeight: 700, color: "#6E6862" };
   const campo = (label, el) => <div style={{ display: "flex", flexDirection: "column", gap: 5 }}><label style={LBL}>{label}</label>{el}</div>;
   return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-    {campo("Colaborador *", <select style={CTRL} value={f.empId} onChange={e => elegirEmp(e.target.value)} disabled={!!acceso}>
+    {campo("Colaborador *", <select style={CTRL} value={f.jornalId ? `j:${f.jornalId}` : f.empId} onChange={e => elegirEmp(e.target.value)} disabled={!!acceso}>
       <option value="">— Elegí de la base de GeoTeam —</option>
-      {empsOrdenados.map(e => <option key={e.id} value={e.id}>{e.fullName} — {e.position || "sin cargo"}</option>)}
+      <optgroup label="Empleados">{empsOrdenados.map(e => <option key={e.id} value={e.id}>{e.fullName} — {e.position || "sin cargo"}</option>)}</optgroup>
+      {jornales.length > 0 && <optgroup label="Personal por día">{[...jornales].sort((a, b) => String(a.fullName).localeCompare(String(b.fullName), "es", { sensitivity: "base" })).map(j => <option key={j.id} value={`j:${j.id}`}>{j.fullName} — {j.position || "personal por día"}</option>)}</optgroup>}
     </select>)}
+    {jor && <div style={{ fontSize: 12, color: "#6E6862", marginTop: -6 }}>{jor.position || "—"} · Personal por día</div>}
     {emp && <div style={{ fontSize: 12, color: "#6E6862", marginTop: -6 }}>{emp.position || "—"} · {emp.department || "—"} · {emp.company === "subterra" ? "Subterra" : "Geotecnica"}</div>}
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
       {campo("Usuario *", <input style={{ ...CTRL, fontFamily: "var(--mono, monospace)" }} value={f.username} onChange={e => u("username", e.target.value.toLowerCase().trim())} placeholder="nombre.apellido" />)}
@@ -861,7 +872,7 @@ function AccesoFormImpl({ acceso, emps, proyectos, tomados, userName, onSave, on
     <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 6 }}>
       <Btn variant="ghost" onClick={onClose} disabled={saving}>Cancelar</Btn>
       <Btn disabled={saving} onClick={async () => {
-        if (!f.empId) return alert("Elegí el colaborador.");
+        if (!f.empId && !f.jornalId && !acceso) return alert("Elegí el colaborador.");
         if (!usernameOk) return alert("El usuario no es válido.");
         if (!usernameLibre) return alert("Ese usuario ya existe. Elegí otro.");
         if (String(f.password || "").length < 4) return alert("La clave debe tener al menos 4 caracteres.");

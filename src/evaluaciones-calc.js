@@ -50,6 +50,8 @@ export const ESTANDAR = [
 ];
 
 // Criterios de arranque por equipo. Gerson los ajusta en Evaluaciones → Criterios.
+// APROBADOS por Gerson (19-dic-2026, "visto bueno"): pl-rrhh (Ana), pl-logistica (Óscar),
+// pl-maquinas (Fernando), pl-servicio (Magdiel, Ricardo, Redys, Kevin Euceda).
 export const PLANTILLAS_BASE = [
   { id: "pl-jefaturas", nombre: "Dirección y jefaturas de área", criterios: [
     c("resultados", "Resultados del área", "Lo que el área entregó en el año contra lo que se esperaba"),
@@ -84,11 +86,11 @@ export const PLANTILLAS_BASE = [
     ...ESTANDAR,
   ] },
   { id: "pl-servicio", nombre: "Servicio técnico (mecánicos)", criterios: [
-    c("calidad", "Calidad de las reparaciones", "El trabajo queda bien y no regresa por lo mismo"),
-    c("respuesta", "Tiempo de respuesta", "Atiende rápido y termina en el tiempo acordado"),
-    c("conocimiento", "Diagnóstico y conocimiento técnico", "Encuentra la falla y sabe cómo resolverla"),
-    c("herramientas", "Cuidado de herramientas y repuestos", "No pierde, no desperdicia, devuelve lo que usa"),
-    c("seguridad", "Seguridad, orden y limpieza", "Usa su equipo de protección y deja el área ordenada"),
+    c("calidad", "Calidad de las reparaciones", "¿El trabajo queda bien hecho y la máquina no regresa por la misma falla?"),
+    c("respuesta", "Tiempo de respuesta", "¿Atiende rápido cuando se le llama y termina en el tiempo acordado?"),
+    c("conocimiento", "Diagnóstico y conocimiento técnico", "¿Encuentra la falla y sabe cómo resolverla sin estar probando a ciegas?"),
+    c("herramientas", "Cuidado de herramientas y repuestos", "¿Cuida las herramientas, no pierde ni desperdicia repuestos y devuelve lo que usa?"),
+    c("seguridad", "Seguridad, orden y limpieza", "¿Usa su equipo de protección y deja el área y la máquina limpias y ordenadas?"),
     ...ESTANDAR,
   ] },
   { id: "pl-almacen", nombre: "Almacén y auxiliares", criterios: [
