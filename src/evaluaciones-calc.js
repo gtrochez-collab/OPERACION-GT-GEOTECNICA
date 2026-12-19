@@ -152,7 +152,7 @@ export const PLANTILLAS_BASE = [
 ];
 
 // Gerson (9-dic-2026): las evaluaciones del cierre se terminan a más tardar el miércoles 16 de diciembre.
-export const CICLO_BASE = { id: "cierre-2026", nombre: "Cierre de año 2026", estado: "abierto", fechaLimite: "2026-12-16" };
+export const CICLO_BASE = { id: "cierre-2026", nombre: "Cierre de año 2026", estado: "abierto", fechaLimite: "2026-12-22" };
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const DIAS_SEM = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
@@ -190,7 +190,14 @@ export const plantillaDe = (cfg, id) => configEfectiva(cfg).plantillas.find(p =>
 export const plantillaDeMiembro = (cfg, equipo, miembro) => plantillaDe(cfg, miembro?.plantillaId || equipo?.plantillaId);
 
 /** Los equipos que evalúa un usuario. */
-export const equiposDe = (cfg, username) => configEfectiva(cfg).equipos.filter(e => e.evaluador && e.evaluador === username);
+// 19-dic-2026 (Gerson): se abren EQUIPO POR EQUIPO cuando sus criterios quedan aprobados
+// (`equipo.habilitado = true` en hr-eval-config). Un equipo no habilitado no le sale a su
+// evaluador mientras EVALUACIONES_ABIERTAS sea false. Primero: Servicio técnico (Fernando).
+export const equipoHabilitado = (e) => EVALUACIONES_ABIERTAS || !!e?.habilitado;
+/** ¿Se muestra el apartado de Evaluaciones (admin)? Con al menos un equipo habilitado. */
+export const evaluacionesVisibles = (cfg) => EVALUACIONES_ABIERTAS || configEfectiva(cfg).equipos.some(e => e.habilitado);
+/** Los equipos que evalúa un usuario (solo los habilitados). */
+export const equiposDe = (cfg, username) => configEfectiva(cfg).equipos.filter(e => e.evaluador && e.evaluador === username && equipoHabilitado(e));
 
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const r2 = (n) => Math.round(n * 100) / 100;

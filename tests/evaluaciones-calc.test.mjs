@@ -1,14 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PLANTILLAS_BASE, configEfectiva, cicloActivo, equiposDe, notaDe, pctDe, etiquetaNota, validarEnvio, nuevaEvaluacion, evaluacionDe,
+import { PLANTILLAS_BASE, evaluacionesVisibles, configEfectiva, cicloActivo, equiposDe, notaDe, pctDe, etiquetaNota, validarEnvio, nuevaEvaluacion, evaluacionDe,
   puedeVer, puedeEditar, esSobreMi, avanceEquipo, resumenCiclo, pendientesDe, plantillaDeMiembro, validarEquipo, validarPlantilla, calificacionesPorPersona, fechaLarga, diasParaLimite, textoLimite } from "../src/evaluaciones-calc.js";
 
 const cfg = { equipos: [
-  { id: "e1", nombre: "Jefaturas de Operaciones", evaluador: "administrador", evaluadorNombre: "Lic. Gerson Trochez", plantillaId: "pl-jefaturas", miembros: [
+  { id: "e1", habilitado: true, nombre: "Jefaturas de Operaciones", evaluador: "administrador", evaluadorNombre: "Lic. Gerson Trochez", plantillaId: "pl-jefaturas", miembros: [
     { id: "m1", tipo: "emp", empId: "ana", nombre: "Ana Vásquez", cargo: "RRHH", plantillaId: "pl-rrhh" },
     { id: "m2", tipo: "emp", empId: "fer", nombre: "Fernando Díaz", cargo: "Máquinas", plantillaId: "pl-maquinas" },
     { id: "m3", tipo: "emp", empId: "osc", nombre: "Oscar Paz", cargo: "Logística", plantillaId: "pl-logistica" }] },
-  { id: "e2", nombre: "Servicio técnico", evaluador: "fernando", evaluadorNombre: "Lic. Fernando Diaz", plantillaId: "pl-servicio", miembros: [
+  { id: "e2", habilitado: true, nombre: "Servicio técnico", evaluador: "fernando", evaluadorNombre: "Lic. Fernando Diaz", plantillaId: "pl-servicio", miembros: [
     { id: "m4", tipo: "emp", empId: "mag", nombre: "Magdiel Tercero", cargo: "Coordinador Mecánica" }] },
   { id: "e3", nombre: "Cabezas", evaluador: "raul.flores", evaluadorNombre: "Dr. Raúl Flores", plantillaId: "pl-jefaturas", miembros: [
     { id: "m5", tipo: "emp", empId: "ger", nombre: "Gerson Steve Trochez Cubas", cargo: "Coordinador de Operaciones" },
@@ -111,11 +111,18 @@ test("calificación por persona: promedio de sus jefes y los jornales cuentan ap
   assert.match(validarEquipo({ nombre: "Servicio técnico", evaluador: "fernando", plantillaId: "pl-taller", miembros: [{ id: "1", jornalId: "j1", nombre: "Redys" }, { id: "2", jornalId: "j1", nombre: "Redys A." }] }), /dos veces/);
 });
 
-test("fecha límite: miércoles 16 de diciembre", () => {
+test("fecha límite: martes 22 de diciembre (movida el 19-dic)", () => {
   const c = cicloActivo(null);
-  assert.equal(fechaLarga(c.fechaLimite), "miércoles 16 de diciembre");
-  assert.equal(diasParaLimite(c, "2026-12-10"), 6); assert.equal(textoLimite(c, "2026-12-10"), "faltan 6 días");
-  assert.equal(textoLimite(c, "2026-12-15"), "vence mañana"); assert.equal(textoLimite(c, "2026-12-16"), "vence hoy"); assert.equal(textoLimite(c, "2026-12-18"), "venció hace 2 días");
+  assert.equal(fechaLarga(c.fechaLimite), "martes 22 de diciembre");
+  assert.equal(diasParaLimite(c, "2026-12-19"), 3); assert.equal(textoLimite(c, "2026-12-19"), "faltan 3 días");
+  assert.equal(textoLimite(c, "2026-12-21"), "vence mañana"); assert.equal(textoLimite(c, "2026-12-22"), "vence hoy"); assert.equal(textoLimite(c, "2026-12-24"), "venció hace 2 días");
+});
+
+test("se abren equipo por equipo: uno sin habilitar no le sale a su evaluador", () => {
+  const c = { equipos: [{ id: "a", evaluador: "oscarpaz", miembros: [] }, { id: "b", evaluador: "fernando", habilitado: true, miembros: [] }] };
+  assert.deepEqual(equiposDe(c, "oscarpaz"), []);
+  assert.deepEqual(equiposDe(c, "fernando").map(e => e.id), ["b"]);
+  assert.equal(evaluacionesVisibles(c), true); assert.equal(evaluacionesVisibles({ equipos: [{ id: "a" }] }), false);
 });
 
 test("equipos: nombre, evaluador, criterios y nadie repetido", () => {
