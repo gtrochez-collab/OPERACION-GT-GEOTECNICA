@@ -19,7 +19,14 @@ const llena = (ev, n) => ({ ...ev, criterios: ev.criterios.map(k => ({ ...k, not
 
 test("plantillas de arranque: todas con nombre, 8 criterios (5 del puesto + 3 estándar) y pesos válidos", () => {
   assert.ok(PLANTILLAS_BASE.length >= 10);
-  for (const p of PLANTILLAS_BASE) { assert.equal(validarPlantilla(p), "", p.nombre); assert.equal(p.criterios.length, 8, p.nombre); assert.deepEqual(p.criterios.slice(-3).map(k => k.id), ["puntualidad", "presion", "actitud"], p.nombre); assert.equal(new Set(p.criterios.map(k => k.id)).size, p.criterios.length, p.nombre); }
+  // Los que evalúa la Lic. Carolina llevan 7: sin puntualidad (Gerson, 19-dic-2026).
+  const DIRECCION = ["pl-operaciones", "pl-finanzas", "pl-maquinas-fondos"];
+  for (const p of PLANTILLAS_BASE) {
+    assert.equal(validarPlantilla(p), "", p.nombre);
+    assert.equal(new Set(p.criterios.map(k => k.id)).size, p.criterios.length, p.nombre);
+    if (DIRECCION.includes(p.id)) { assert.equal(p.criterios.length, 7, p.nombre); assert.deepEqual(p.criterios.slice(-2).map(k => k.id), ["presion", "actitud"], p.nombre); continue; }
+    assert.equal(p.criterios.length, 8, p.nombre); assert.deepEqual(p.criterios.slice(-3).map(k => k.id), ["puntualidad", "presion", "actitud"], p.nombre);
+  }
   for (const id of ["pl-rrhh", "pl-maquinas", "pl-logistica"]) { const p = PLANTILLAS_BASE.find(x => x.id === id); assert.equal(p.criterios.length, 8); assert.deepEqual(p.criterios.slice(-3).map(k => k.id), ["puntualidad", "presion", "actitud"]); }
 });
 

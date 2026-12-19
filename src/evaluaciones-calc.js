@@ -49,11 +49,14 @@ export const ESTANDAR = [
   c("actitud", "Actitud y disposición", "¿Tiene buena actitud, trata con respeto y ayuda al equipo y a la empresa?"),
 ];
 
+// Los que evalúa la Lic. Carolina van SIN puntualidad (Gerson, 19-dic-2026): 7 preguntas.
+export const ESTANDAR_DIRECCION = ESTANDAR.filter(k => k.id !== "puntualidad");
+
 // Criterios de arranque por equipo. Gerson los ajusta en Evaluaciones → Criterios.
 // APROBADOS por Gerson (19-dic-2026, "visto bueno"): pl-rrhh (Ana), pl-logistica (Óscar),
 // pl-maquinas (Fernando), pl-servicio (Magdiel, Ricardo, Redys, Kevin Euceda),
 // pl-almacen, pl-motoristas, pl-taller (soldadores) y pl-torno (Moisés y Leonardo) — los de Óscar;
-// pl-operaciones (Gerson) y pl-finanzas (Christian) — los evalúa la Lic. Carolina.
+// pl-operaciones (Gerson), pl-finanzas (Christian) y pl-maquinas-fondos (Fernando) — los evalúa la Lic. Carolina, con 7 (sin puntualidad).
 export const PLANTILLAS_BASE = [
   { id: "pl-jefaturas", nombre: "Dirección y jefaturas de área", criterios: [
     c("resultados", "Resultados del área", "Lo que el área entregó en el año contra lo que se esperaba"),
@@ -133,7 +136,7 @@ export const PLANTILLAS_BASE = [
     c("innovacion", "Innovación y mejora continua", "¿Propone ideas nuevas y herramientas que mejoran la forma de trabajar, y las pone en práctica?"),
     c("fondos", "Manejo de los fondos y confidencialidad", "¿Pide los fondos con anticipación y con su respaldo, rinde cuentas claras y maneja con reserva la información de la empresa?"),
     c("liderazgo", "Liderazgo y comunicación con la dirección", "¿Dirige bien a su equipo y mantiene informada a la dirección?"),
-    ...ESTANDAR,
+    ...ESTANDAR_DIRECCION,
   ] },
   { id: "pl-finanzas", nombre: "Apoyo financiero", criterios: [
     c("flujo", "Flujo de fondos", "¿Proyecta con buen tiempo cuánto va a ingresar y cómo se va a gastar, y programa los pagos para que no haya sorpresas ni faltantes?"),
@@ -141,7 +144,15 @@ export const PLANTILLAS_BASE = [
     c("exactitud", "Exactitud de los números", "¿Los reportes, cuadros y cálculos que entrega son correctos y no hay que rehacerlos?"),
     c("informacion", "Información oportuna a la dirección", "¿Mantiene informada a la dirección de cómo están los fondos, con números claros y a tiempo para decidir?"),
     c("confidencialidad", "Confidencialidad y orden", "¿Maneja la información financiera con reserva y la mantiene ordenada y respaldada?"),
-    ...ESTANDAR,
+    ...ESTANDAR_DIRECCION,
+  ] },
+  { id: "pl-maquinas-fondos", nombre: "Gestión de máquinas · fondos y pagos", criterios: [
+    c("solicitudes", "Solicitudes de fondos en orden", "¿Pide los fondos de maquinaria con anticipación, con su cotización y respaldo completo, sin urgencias de última hora?"),
+    c("justificacion", "Justificación del gasto", "¿Explica con claridad para qué es cada pago de repuestos, reparaciones o servicios, y pide solo lo necesario?"),
+    c("rendicion", "Rendición de cuentas", "¿Liquida a tiempo los fondos y cajas que recibe, con cada gasto respaldado por su factura?"),
+    c("seguimiento", "Seguimiento a proveedores y pagos", "¿Da seguimiento a lo que se pagó hasta que el repuesto o servicio llega, y avisa si algo no se cumplió?"),
+    c("comunicacion", "Comunicación con Tesorería", "¿Informa a tiempo lo que se va a necesitar pagar en maquinaria, para que se pueda planificar?"),
+    ...ESTANDAR_DIRECCION,
   ] },
   { id: "pl-contabilidad", nombre: "Contabilidad", criterios: [
     c("exactitud", "Exactitud de los registros", "Lo registrado cuadra y no hay que rehacerlo"),
