@@ -57,7 +57,8 @@ export const ESTANDAR_DIRECCION = ESTANDAR.filter(k => k.id !== "puntualidad");
 // pl-maquinas (Fernando), pl-servicio (Magdiel, Ricardo, Redys, Kevin Euceda),
 // pl-almacen, pl-motoristas, pl-taller (soldadores) y pl-torno (Moisés y Leonardo) — los de Óscar;
 // pl-operaciones (Gerson), pl-finanzas (Christian) y pl-maquinas-fondos (Fernando) — los evalúa la Lic. Carolina, con 7 (sin puntualidad);
-// pl-contabilidad (Liliana y Kenia, las evalúa Christian); pl-residentes (los del Dr. Edy); pl-planificacion (Neftalí) y pl-estimaciones (Kathleen), de sus perfiles de puesto PMO-PP-002/003.
+// pl-contabilidad (Liliana y Kenia, las evalúa Christian); pl-residentes (los del Dr. Edy); pl-planificacion (Neftalí) y pl-estimaciones (Kathleen), de sus perfiles de puesto PMO-PP-002/003;
+// pl-diseno (Ivonne, con inclinómetros) y pl-dibujo (Neftalí), los evalúa el Ing. Iglesias.
 export const PLANTILLAS_BASE = [
   { id: "pl-jefaturas", nombre: "Dirección y jefaturas de área", criterios: [
     c("resultados", "Resultados del área", "Lo que el área entregó en el año contra lo que se esperaba"),
@@ -196,11 +197,19 @@ export const PLANTILLAS_BASE = [
     ...ESTANDAR,
   ] },
   { id: "pl-diseno", nombre: "Diseño y oficina técnica", criterios: [
-    c("calidad", "Calidad técnica de planos y cálculos", "Correctos, completos y sin retrabajos"),
-    c("plazos", "Cumplimiento de plazos", "Entrega cuando se comprometió"),
-    c("detalle", "Atención al detalle", "Revisa su trabajo antes de entregarlo"),
-    c("soporte", "Soporte a la obra", "Responde las consultas de los proyectos a tiempo"),
-    c("archivo", "Orden de archivos y versiones", "Se sabe cuál es el plano vigente"),
+    c("calidad", "Calidad técnica de planos y cálculos", "¿Sus planos, detalles y cálculos son correctos y completos, sin tener que rehacerlos?"),
+    c("plazos", "Cumplimiento de plazos", "¿Entrega los planos y memorias en la fecha que se comprometió?"),
+    c("detalle", "Atención al detalle", "¿Revisa su trabajo antes de entregarlo, cuidando medidas, cotas y notas?"),
+    c("inclinometros", "Instalación y lecturas de inclinómetros", "¿Instala bien los inclinómetros, toma las lecturas a tiempo y las procesa y entrega sin errores?"),
+    c("archivo", "Orden de archivos y versiones", "¿Mantiene ordenados los archivos, de forma que siempre se sepa cuál es el plano vigente?"),
+    ...ESTANDAR,
+  ] },
+  { id: "pl-dibujo", nombre: "Diseño · dibujo y apoyo técnico", criterios: [
+    c("calidad", "Calidad del dibujo y detallado", "¿Sus planos de obra, planos de taller y detalles son correctos y completos, sin tener que rehacerlos?"),
+    c("plazos", "Cumplimiento de plazos", "¿Entrega los planos y dibujos en la fecha que se comprometió?"),
+    c("detalle", "Atención al detalle", "¿Revisa su trabajo antes de entregarlo, cuidando medidas, cotas y notas?"),
+    c("apoyo", "Apoyo técnico a la obra", "¿Apoya a tiempo a los ingenieros con las interferencias y con el cálculo de volúmenes a partir de la topografía?"),
+    c("archivo", "Orden de archivos y versiones", "¿Mantiene ordenados los archivos, de forma que siempre se sepa cuál es el plano vigente?"),
     ...ESTANDAR,
   ] },
 ];
