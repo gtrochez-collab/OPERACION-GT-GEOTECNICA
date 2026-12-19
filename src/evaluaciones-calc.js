@@ -51,7 +51,8 @@ export const ESTANDAR = [
 
 // Criterios de arranque por equipo. Gerson los ajusta en Evaluaciones → Criterios.
 // APROBADOS por Gerson (19-dic-2026, "visto bueno"): pl-rrhh (Ana), pl-logistica (Óscar),
-// pl-maquinas (Fernando), pl-servicio (Magdiel, Ricardo, Redys, Kevin Euceda).
+// pl-maquinas (Fernando), pl-servicio (Magdiel, Ricardo, Redys, Kevin Euceda),
+// pl-almacen, pl-motoristas, pl-taller (soldadores) y pl-torno (Moisés y Leonardo) — los de Óscar.
 export const PLANTILLAS_BASE = [
   { id: "pl-jefaturas", nombre: "Dirección y jefaturas de área", criterios: [
     c("resultados", "Resultados del área", "Lo que el área entregó en el año contra lo que se esperaba"),
@@ -94,27 +95,35 @@ export const PLANTILLAS_BASE = [
     ...ESTANDAR,
   ] },
   { id: "pl-almacen", nombre: "Almacén y auxiliares", criterios: [
-    c("exactitud", "Exactitud en entregas e inventario", "Entrega lo correcto y cuenta bien"),
-    c("rapidez", "Rapidez para despachar", "Prepara y entrega sin atrasar a los proyectos"),
-    c("registro", "Registro en el sistema", "Entradas, salidas y conteos cargados el mismo día"),
-    c("cuidado", "Cuidado de materiales y equipo", "Nada se daña ni se pierde por descuido"),
-    c("orden", "Orden y limpieza", "Su área se mantiene ordenada y limpia"),
+    c("entregas", "Exactitud y rapidez en las entregas", "¿Entrega exactamente lo que se pide, a tiempo y sin atrasar a los proyectos?"),
+    c("registro", "Registro en el sistema", "¿Carga en GeoInventory las entradas, salidas y conteos el mismo día?"),
+    c("mandados", "Mandados y diligencias", "¿Hace rápido y bien los mandados que se le encargan y, cuando anda en la moto, maneja con cuidado y la cuida?"),
+    c("orden", "Orden, limpieza y cuidado", "¿Mantiene el almacén y las oficinas limpios y ordenados, y cuida que nada se dañe ni se pierda?"),
+    c("disposicion", "Disposición para apoyar", "¿Apoya cuando se le necesita, incluso quedándose más tarde para dejar todo listo para el día siguiente?"),
     ...ESTANDAR,
   ] },
   { id: "pl-motoristas", nombre: "Motoristas", criterios: [
-    c("manejo", "Manejo seguro", "Respeta las normas; sin accidentes ni multas"),
-    c("vehiculo", "Cuidado del vehículo", "Lo mantiene limpio y reporta las fallas a tiempo"),
-    c("entregas", "Puntualidad en las entregas", "Sale y llega cuando se le pide"),
-    c("bitacora", "Bitácora y reportes", "Kilometraje, combustible y novedades registrados"),
-    c("carga", "Cuidado de la carga", "El material llega completo y en buen estado"),
+    c("manejo", "Manejo seguro", "¿Maneja con prudencia y respeta las leyes de tránsito, sin accidentes ni multas?"),
+    c("vehiculo", "Cuidado del vehículo", "¿Mantiene el vehículo limpio, revisa aceite, llantas y frenos, y reporta las fallas a tiempo?"),
+    c("entregas", "Puntualidad en las entregas", "¿Sale y llega a la hora que se le pide y cumple los viajes programados?"),
+    c("carga", "Cuidado de la carga", "¿El material llega completo y en buen estado, y entrega con su comprobante firmado?"),
+    c("disposicion", "Disposición para apoyar", "¿Está disponible cuando se le necesita, incluso fuera de horario o en viajes de urgencia?"),
     ...ESTANDAR,
   ] },
-  { id: "pl-taller", nombre: "Taller (soldadura y torno)", criterios: [
-    c("calidad", "Calidad del trabajo", "Las piezas quedan a medida y bien terminadas"),
-    c("tiempos", "Cumplimiento de tiempos", "Entrega lo que se le pide cuando se necesita"),
-    c("material", "Aprovechamiento del material", "Poco desperdicio; cuida consumibles"),
-    c("seguridad", "Seguridad y equipo de protección", "Trabaja protegido y sin poner en riesgo a otros"),
-    c("equipo", "Cuidado del equipo y orden del taller", "Máquinas y herramientas cuidadas, área ordenada"),
+  { id: "pl-taller", nombre: "Taller · soldadura", criterios: [
+    c("calidad", "Calidad de la soldadura", "¿Las soldaduras quedan firmes, limpias y bien terminadas, sin tener que repetirlas?"),
+    c("tiempos", "Cumplimiento de tiempos", "¿Entrega lo que se le pide en el tiempo acordado, sin atrasar a la maquinaria ni a los proyectos?"),
+    c("material", "Aprovechamiento del material", "¿Cuida el material y los consumibles (electrodos, discos, gas), sin desperdicio?"),
+    c("seguridad", "Seguridad y equipo de protección", "¿Usa siempre su equipo de protección y trabaja sin poner en riesgo a otros?"),
+    c("equipo", "Cuidado del equipo y orden del taller", "¿Cuida las máquinas y herramientas, y deja el taller limpio y ordenado?"),
+    ...ESTANDAR,
+  ] },
+  { id: "pl-torno", nombre: "Taller · torno", criterios: [
+    c("calidad", "Precisión y acabado de las piezas", "¿Las piezas torneadas quedan a la medida exacta y con buen acabado, sin tener que repetirlas?"),
+    c("tiempos", "Cumplimiento de tiempos", "¿Entrega lo que se le pide en el tiempo acordado, sin atrasar a la maquinaria ni a los proyectos?"),
+    c("material", "Aprovechamiento del material", "¿Cuida el material y las herramientas de corte (cuchillas, insertos, brocas), sin desperdicio?"),
+    c("seguridad", "Seguridad y equipo de protección", "¿Usa siempre su equipo de protección y trabaja sin poner en riesgo a otros?"),
+    c("equipo", "Cuidado del torno y orden del taller", "¿Cuida el torno y sus herramientas, y deja el taller limpio y ordenado?"),
     ...ESTANDAR,
   ] },
   { id: "pl-contabilidad", nombre: "Contabilidad", criterios: [
