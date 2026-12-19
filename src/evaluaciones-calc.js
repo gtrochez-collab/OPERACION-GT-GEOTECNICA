@@ -52,7 +52,8 @@ export const ESTANDAR = [
 // Criterios de arranque por equipo. Gerson los ajusta en Evaluaciones → Criterios.
 // APROBADOS por Gerson (19-dic-2026, "visto bueno"): pl-rrhh (Ana), pl-logistica (Óscar),
 // pl-maquinas (Fernando), pl-servicio (Magdiel, Ricardo, Redys, Kevin Euceda),
-// pl-almacen, pl-motoristas, pl-taller (soldadores) y pl-torno (Moisés y Leonardo) — los de Óscar.
+// pl-almacen, pl-motoristas, pl-taller (soldadores) y pl-torno (Moisés y Leonardo) — los de Óscar;
+// pl-operaciones (Gerson) y pl-finanzas (Christian) — los evalúa la Lic. Carolina.
 export const PLANTILLAS_BASE = [
   { id: "pl-jefaturas", nombre: "Dirección y jefaturas de área", criterios: [
     c("resultados", "Resultados del área", "Lo que el área entregó en el año contra lo que se esperaba"),
@@ -124,6 +125,22 @@ export const PLANTILLAS_BASE = [
     c("material", "Aprovechamiento del material", "¿Cuida el material y las herramientas de corte (cuchillas, insertos, brocas), sin desperdicio?"),
     c("seguridad", "Seguridad y equipo de protección", "¿Usa siempre su equipo de protección y trabaja sin poner en riesgo a otros?"),
     c("equipo", "Cuidado del torno y orden del taller", "¿Cuida el torno y sus herramientas, y deja el taller limpio y ordenado?"),
+    ...ESTANDAR,
+  ] },
+  { id: "pl-operaciones", nombre: "Coordinación de Operaciones", criterios: [
+    c("resultados", "Resultados de la operación", "¿La operación a su cargo cumplió lo que se esperaba este año?"),
+    c("procesos", "Procesos", "¿Crea, ordena y hace cumplir procesos claros para que el trabajo no dependa de una sola persona?"),
+    c("innovacion", "Innovación y mejora continua", "¿Propone ideas nuevas y herramientas que mejoran la forma de trabajar, y las pone en práctica?"),
+    c("fondos", "Manejo de los fondos y confidencialidad", "¿Pide los fondos con anticipación y con su respaldo, rinde cuentas claras y maneja con reserva la información de la empresa?"),
+    c("liderazgo", "Liderazgo y comunicación con la dirección", "¿Dirige bien a su equipo y mantiene informada a la dirección?"),
+    ...ESTANDAR,
+  ] },
+  { id: "pl-finanzas", nombre: "Apoyo financiero", criterios: [
+    c("flujo", "Flujo de fondos", "¿Proyecta con buen tiempo cuánto va a ingresar y cómo se va a gastar, y programa los pagos para que no haya sorpresas ni faltantes?"),
+    c("cajas", "Solicitudes de cajas chicas", "¿Revisa que las solicitudes de cajas chicas y de combustible de los proyectos vengan completas y las envía a la Lic. a tiempo, sin atrasos?"),
+    c("exactitud", "Exactitud de los números", "¿Los reportes, cuadros y cálculos que entrega son correctos y no hay que rehacerlos?"),
+    c("informacion", "Información oportuna a la dirección", "¿Mantiene informada a la dirección de cómo están los fondos, con números claros y a tiempo para decidir?"),
+    c("confidencialidad", "Confidencialidad y orden", "¿Maneja la información financiera con reserva y la mantiene ordenada y respaldada?"),
     ...ESTANDAR,
   ] },
   { id: "pl-contabilidad", nombre: "Contabilidad", criterios: [
