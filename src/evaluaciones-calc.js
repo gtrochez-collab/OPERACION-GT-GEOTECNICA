@@ -57,7 +57,7 @@ export const ESTANDAR_DIRECCION = ESTANDAR.filter(k => k.id !== "puntualidad");
 // pl-maquinas (Fernando), pl-servicio (Magdiel, Ricardo, Redys, Kevin Euceda),
 // pl-almacen, pl-motoristas, pl-taller (soldadores) y pl-torno (Moisés y Leonardo) — los de Óscar;
 // pl-operaciones (Gerson), pl-finanzas (Christian) y pl-maquinas-fondos (Fernando) — los evalúa la Lic. Carolina, con 7 (sin puntualidad);
-// pl-contabilidad (Liliana y Kenia, las evalúa Christian).
+// pl-contabilidad (Liliana y Kenia, las evalúa Christian); pl-residentes (los del Dr. Edy).
 export const PLANTILLAS_BASE = [
   { id: "pl-jefaturas", nombre: "Dirección y jefaturas de área", criterios: [
     c("resultados", "Resultados del área", "Lo que el área entregó en el año contra lo que se esperaba"),
@@ -164,11 +164,11 @@ export const PLANTILLAS_BASE = [
     ...ESTANDAR,
   ] },
   { id: "pl-residentes", nombre: "PMO · Ingenieros residentes", criterios: [
-    c("programa", "Cumplimiento del programa de obra", "El proyecto avanza según lo planificado"),
-    c("costos", "Control de costos y materiales", "Pide a tiempo, sin desperdicio y dentro del presupuesto"),
-    c("calidad", "Calidad técnica de la ejecución", "El trabajo cumple el diseño y las especificaciones"),
-    c("seguridad", "Seguridad en la obra", "Hace cumplir las normas; sin accidentes"),
-    c("cuadrilla", "Manejo de la cuadrilla", "Organiza, exige y cuida a su gente"),
+    c("programa", "Avance según el programa", "¿El proyecto a su cargo avanza según lo planificado, y avisa a tiempo cuando algo lo va a atrasar?"),
+    c("costos", "Control de materiales y costos", "¿Pide el material con anticipación, solo lo necesario, cuida que no se desperdicie y se mantiene dentro del presupuesto?"),
+    c("calidad", "Calidad y seguridad en la obra", "¿El trabajo cumple el diseño y las especificaciones, y hace cumplir las normas de seguridad a toda la cuadrilla?"),
+    c("cuadrilla", "Manejo de la cuadrilla", "¿Organiza, exige y cuida a su gente, y lleva al día la asistencia del personal?"),
+    c("bitacora", "Bitácora en GeoOps", "¿Llena a tiempo la bitácora diaria en GeoOps y la mantiene actualizada?"),
     ...ESTANDAR,
   ] },
   { id: "pl-control", nombre: "PMO · Planificación y control", criterios: [
