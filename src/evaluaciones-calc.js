@@ -57,7 +57,7 @@ export const ESTANDAR_DIRECCION = ESTANDAR.filter(k => k.id !== "puntualidad");
 // pl-maquinas (Fernando), pl-servicio (Magdiel, Ricardo, Redys, Kevin Euceda),
 // pl-almacen, pl-motoristas, pl-taller (soldadores) y pl-torno (Moisés y Leonardo) — los de Óscar;
 // pl-operaciones (Gerson), pl-finanzas (Christian) y pl-maquinas-fondos (Fernando) — los evalúa la Lic. Carolina, con 7 (sin puntualidad);
-// pl-contabilidad (Liliana y Kenia, las evalúa Christian); pl-residentes (los del Dr. Edy).
+// pl-contabilidad (Liliana y Kenia, las evalúa Christian); pl-residentes (los del Dr. Edy); pl-planificacion (Neftalí) y pl-estimaciones (Kathleen), de sus perfiles de puesto PMO-PP-002/003.
 export const PLANTILLAS_BASE = [
   { id: "pl-jefaturas", nombre: "Dirección y jefaturas de área", criterios: [
     c("resultados", "Resultados del área", "Lo que el área entregó en el año contra lo que se esperaba"),
@@ -169,6 +169,22 @@ export const PLANTILLAS_BASE = [
     c("calidad", "Calidad y seguridad en la obra", "¿El trabajo cumple el diseño y las especificaciones, y hace cumplir las normas de seguridad a toda la cuadrilla?"),
     c("cuadrilla", "Manejo de la cuadrilla", "¿Organiza, exige y cuida a su gente, y lleva al día la asistencia del personal?"),
     c("bitacora", "Bitácora en GeoOps", "¿Llena a tiempo la bitácora diaria en GeoOps y la mantiene actualizada?"),
+    ...ESTANDAR,
+  ] },
+  { id: "pl-planificacion", nombre: "PMO · Planificación y control de calidad", criterios: [
+    c("lastplanner", "Planificación con Last Planner", "¿Prepara a tiempo el cronograma, el Look Ahead y el plan semanal de cada proyecto, y da seguimiento al cumplimiento (PPC) y a las causas de atraso?"),
+    c("ejecucion", "Planes de ejecución", "¿Sus planes de corte y de secuencia constructiva son claros, se pueden ejecutar y cuadran con los planos?"),
+    c("calidad", "Control de calidad", "¿Define el plan de calidad de cada proyecto, procesa y carga a GeoOps los resultados de laboratorio, y avisa de inmediato cuando algo no cumple?"),
+    c("materiales", "Materiales del cliente y requerimientos", "¿Solicita a tiempo al cliente los materiales que le tocan, como concreto o cemento, y entrega cada semana los requerimientos de material?"),
+    c("dossier", "Documentación y dossier", "¿Mantiene al día la documentación técnica de cada proyecto y tiene listo el dossier de calidad para el cierre?"),
+    ...ESTANDAR,
+  ] },
+  { id: "pl-estimaciones", nombre: "PMO · Estimaciones, avance y logística", criterios: [
+    c("estimaciones", "Estimaciones en fecha", "¿Presenta las estimaciones en la fecha exacta de cada proyecto, con su respaldo preparado durante el período y no a última hora?"),
+    c("cobro", "Conciliación y cobro", "¿Concilia la obra con los residentes y el cliente, y da seguimiento a cada estimación hasta que se cobra?"),
+    c("avance", "Control de avance", "¿Mantiene al día las tareas tipo, la curva S y los planos de avance en GeoOps?"),
+    c("bitacoras", "Seguimiento a las bitácoras", "¿Exige y da seguimiento a que todos los residentes llenen su bitácora y reporte diario, y avisa cuando no lo hacen?"),
+    c("stock", "Stock y logística de materiales", "¿Lleva bien el stock en GeoOps y programa las entregas a tiempo, sin faltantes que detengan la obra?"),
     ...ESTANDAR,
   ] },
   { id: "pl-control", nombre: "PMO · Planificación y control", criterios: [
