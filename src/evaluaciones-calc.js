@@ -56,7 +56,8 @@ export const ESTANDAR_DIRECCION = ESTANDAR.filter(k => k.id !== "puntualidad");
 // APROBADOS por Gerson (19-dic-2026, "visto bueno"): pl-rrhh (Ana), pl-logistica (Óscar),
 // pl-maquinas (Fernando), pl-servicio (Magdiel, Ricardo, Redys, Kevin Euceda),
 // pl-almacen, pl-motoristas, pl-taller (soldadores) y pl-torno (Moisés y Leonardo) — los de Óscar;
-// pl-operaciones (Gerson), pl-finanzas (Christian) y pl-maquinas-fondos (Fernando) — los evalúa la Lic. Carolina, con 7 (sin puntualidad).
+// pl-operaciones (Gerson), pl-finanzas (Christian) y pl-maquinas-fondos (Fernando) — los evalúa la Lic. Carolina, con 7 (sin puntualidad);
+// pl-contabilidad (Liliana y Kenia, las evalúa Christian).
 export const PLANTILLAS_BASE = [
   { id: "pl-jefaturas", nombre: "Dirección y jefaturas de área", criterios: [
     c("resultados", "Resultados del área", "Lo que el área entregó en el año contra lo que se esperaba"),
@@ -155,11 +156,11 @@ export const PLANTILLAS_BASE = [
     ...ESTANDAR_DIRECCION,
   ] },
   { id: "pl-contabilidad", nombre: "Contabilidad", criterios: [
-    c("exactitud", "Exactitud de los registros", "Lo registrado cuadra y no hay que rehacerlo"),
-    c("cierres", "Cierres y entregas a tiempo", "Cierres de mes, cajas chicas y reportes en fecha"),
-    c("fiscal", "Cumplimiento fiscal", "Declaraciones, retenciones y facturas en regla"),
-    c("orden", "Orden de la documentación", "Todo respaldado y fácil de encontrar"),
-    c("confidencialidad", "Confidencialidad", "Maneja la información con reserva"),
+    c("exactitud", "Exactitud de los registros", "¿Lo que registra cuadra y no hay que rehacerlo?"),
+    c("cierres", "Cierres y entregas a tiempo", "¿Entrega en fecha los cierres de mes, las liquidaciones de cajas chicas y los reportes?"),
+    c("fiscal", "Cumplimiento fiscal", "¿Tiene en regla las declaraciones, las retenciones y las facturas, sin multas ni atrasos?"),
+    c("orden", "Orden de la documentación", "¿Tiene todo respaldado, archivado y fácil de encontrar?"),
+    c("confidencialidad", "Confidencialidad", "¿Maneja con reserva la información contable y de pagos de la empresa?"),
     ...ESTANDAR,
   ] },
   { id: "pl-residentes", nombre: "PMO · Ingenieros residentes", criterios: [
