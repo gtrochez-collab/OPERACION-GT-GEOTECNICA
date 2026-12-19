@@ -59,6 +59,17 @@ export const ESTANDAR_DIRECCION = ESTANDAR.filter(k => k.id !== "puntualidad");
 // pl-operaciones (Gerson), pl-finanzas (Christian) y pl-maquinas-fondos (Fernando) — los evalúa la Lic. Carolina, con 7 (sin puntualidad);
 // pl-contabilidad (Liliana y Kenia, las evalúa Christian); pl-residentes (los del Dr. Edy); pl-planificacion (Neftalí) y pl-estimaciones (Kathleen), de sus perfiles de puesto PMO-PP-002/003;
 // pl-diseno (Ivonne, con inclinómetros) y pl-dibujo (Neftalí), los evalúa el Ing. Iglesias.
+// Los que evalúa el Dr. Flores (Gerencias, 19-dic-2026): su mirada de dueño, 7 preguntas (5 el Ing. Iglesias).
+const G = {
+  resultados: c("resultados", "Resultados de su área", "¿Su área cumplió lo que se esperaba este año?"),
+  dinero: c("dinero", "Cuidado del dinero de la empresa", "¿Cuida el costo y el gasto de su área, y ayuda a que los proyectos dejen utilidad?"),
+  decisiones: c("decisiones", "Toma de decisiones", "¿Toma buenas decisiones a tiempo y se hace responsable de los resultados de su área?"),
+  cliente: c("cliente", "Comunicación con el cliente", "¿Cómo es su comunicación con el cliente en lo que toca a su área: clara, oportuna y profesional?"),
+  confianza: c("confianza", "Confianza y comunicación con la dirección", "¿Mantiene informada a la dirección, dice las cosas como son y se le puede confiar su área?"),
+  presion: c("presion", "Manejo de la presión", "¿Mantiene la calma y responde bien cuando hay urgencias o mucha carga?"),
+  equipo: c("equipo", "Manejo de su equipo", "¿Organiza, exige y saca adelante a su gente?"),
+};
+
 export const PLANTILLAS_BASE = [
   { id: "pl-jefaturas", nombre: "Dirección y jefaturas de área", criterios: [
     c("resultados", "Resultados del área", "Lo que el área entregó en el año contra lo que se esperaba"),
@@ -155,6 +166,22 @@ export const PLANTILLAS_BASE = [
     c("seguimiento", "Seguimiento a proveedores y pagos", "¿Da seguimiento a lo que se pagó hasta que el repuesto o servicio llega, y avisa si algo no se cumplió?"),
     c("comunicacion", "Comunicación con Tesorería", "¿Informa a tiempo lo que se va a necesitar pagar en maquinaria, para que se pueda planificar?"),
     ...ESTANDAR_DIRECCION,
+  ] },
+  { id: "pl-gerencia", nombre: "Gerencias · jefaturas", criterios: [G.resultados, G.dinero, G.decisiones, G.cliente, G.confianza, G.presion, G.equipo] },
+  { id: "pl-gerencia-maquinas", nombre: "Gerencias · maquinaria", criterios: [G.resultados, G.dinero, G.decisiones,
+    c("cuidado", "Cuidado de la maquinaria", "¿Cuida las máquinas y los equipos de la empresa, con su mantenimiento al día, para que duren y no se dañen por descuido?"),
+    G.confianza, G.presion, G.equipo] },
+  { id: "pl-gerencia-estudios", nombre: "Gerencias · estudios e ingeniería de campo", criterios: [
+    c("estudios", "Calidad de los estudios e informes", "¿Sus estudios geotécnicos e informes son correctos, claros y le sirven a la dirección para decidir?"),
+    c("entrega", "Entrega a tiempo de los informes", "¿Entrega los estudios e informes en la fecha que se comprometió?"),
+    c("campo", "Liderazgo técnico en campo", "¿Apoya la ejecución como cabeza de ingeniería en campo y asume la conducción cuando el Dr. Edy no está?"),
+    G.cliente, G.confianza, G.presion, G.equipo] },
+  { id: "pl-gerencia-diseno", nombre: "Gerencias · dirección de diseño y ofertas", criterios: [
+    c("disenos", "Calidad de los diseños", "¿Los diseños y cálculos que salen de su área son correctos, seguros y se pueden construir sin rehacerlos?"),
+    c("ofertas", "Calidad de las ofertas", "¿Las ofertas que prepara son claras, completas, competitivas y se entregan a tiempo?"),
+    c("alineadas", "Ofertas alineadas con la ejecución", "¿Las ofertas y presupuestos reflejan bien lo que de verdad cuesta ejecutar la obra en campo, para que el proyecto se lleve a cabo como se ofertó?"),
+    c("apoyo", "Apoyo a la dirección", "¿Es un apoyo confiable para la dirección, con buen criterio técnico para las decisiones importantes?"),
+    c("vision", "Visión y crecimiento", "¿Aporta ideas y decisiones que hacen crecer a la empresa y la posicionan mejor en el mercado?"),
   ] },
   { id: "pl-contabilidad", nombre: "Contabilidad", criterios: [
     c("exactitud", "Exactitud de los registros", "¿Lo que registra cuadra y no hay que rehacerlo?"),

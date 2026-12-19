@@ -24,6 +24,7 @@ test("plantillas de arranque: todas con nombre, 8 criterios (5 del puesto + 3 es
   for (const p of PLANTILLAS_BASE) {
     assert.equal(validarPlantilla(p), "", p.nombre);
     assert.equal(new Set(p.criterios.map(k => k.id)).size, p.criterios.length, p.nombre);
+    if (p.id.startsWith("pl-gerencia")) { assert.equal(p.criterios.length, p.id === "pl-gerencia-diseno" ? 5 : 7, p.nombre); continue; }   // los del Dr. Flores
     if (DIRECCION.includes(p.id)) { assert.equal(p.criterios.length, 7, p.nombre); assert.deepEqual(p.criterios.slice(-2).map(k => k.id), ["presion", "actitud"], p.nombre); continue; }
     assert.equal(p.criterios.length, 8, p.nombre); assert.deepEqual(p.criterios.slice(-3).map(k => k.id), ["puntualidad", "presion", "actitud"], p.nombre);
   }
