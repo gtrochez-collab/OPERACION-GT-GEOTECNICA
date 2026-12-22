@@ -138,10 +138,10 @@ const H = (id, nivel, titulo, detalle, folio, modulo) => ({ id, nivel, titulo, d
 /** Las zonas del piso, en el orden en que se dibujan. */
 export const ZONAS = [
   { id: "compras", nombre: "Compras" },
-  { id: "operaciones", nombre: "Operaciones" },
-  { id: "direccion", nombre: "Dirección" },
-  { id: "rrhh", nombre: "Recursos Humanos" },
   { id: "logistica", nombre: "Logística" },
+  { id: "rrhh", nombre: "Recursos Humanos" },
+  { id: "direccion", nombre: "Coordinación de Operaciones" },
+  { id: "almacen", nombre: "Almacén" },
 ];
 
 const agPorPagar = ({ purchases = [], cxp = [] }, hoy) => {
@@ -248,23 +248,99 @@ const agMaquinas = ({ maquinas = [] }) => {
 const agTransporte = ({ solLog = [] }, hoy) => solLog.filter(s => s.estado === "pendiente").map(s =>
   H(`lg-${s.id}`, !s.fecha || s.fecha <= hoy ? "rojo" : "ambar", `${s.folio || ""} · ${String(s.tipo || "").replace(/_/g, " ")}`, `${s.proyecto || s.destino || ""}${s.fecha ? ` · para el ${fechaCorta(s.fecha)}` : ""} · sin atender`, s.folio, "logistica"));
 
+// ── Recepción: lo que pidieron los ingenieros y espera al coordinador ──
+const agRecepcion = (d, hoy) => {
+  const out = hallazgosCompras({ ...d, ahora: hoy + "T18:00:00Z" }).filter(x => x.tipo === "duplicado");
+  (d.solicitudes || []).forEach(s => {
+    const ls = (s.lineas || []).filter(l => l.estado === "pendiente_coord"); if (!ls.length) return;
+    const dias = diasISO(isoDia(s.fechaEnvio || s.createdAt), hoy);
+    const fuera = ls.filter(l => l.fueraPresupuesto || l.sinReceta).length, excede = ls.filter(l => l.excedeSaldo).length;
+    const sinJust = ls.filter(l => (l.fueraPresupuesto || l.sinReceta || l.excedeSaldo) && !String(l.justificacion || "").trim()).length;
+    const notas = [fuera ? `${fuera} fuera del presupuesto` : "", excede ? `${excede} ${excede === 1 ? "pasa" : "pasan"} el saldo` : "", sinJust ? `${sinJust} sin justificación` : ""].filter(Boolean);
+    out.push(H(`rec-${s.id}`, dias >= 2 || sinJust ? "rojo" : "ambar", `${s.folio} · ${s.projectCode}`,
+      `${ls.length} ${ls.length === 1 ? "línea espera" : "líneas esperan"} tu visto bueno · ${dias === 0 ? "llegó hoy" : `hace ${dias} ${dias === 1 ? "día" : "días"}`} · ${s.residente || ""}${notas.length ? ` · ${notas.join(", ")}` : ""}`, s.folio, "geosupply"));
+  });
+  return out;
+};
+
+// ── Auditor: que lo que se va a pagar sea el mejor precio ──────────────
+const provIgual = (a, b) => palabras(a).join(" ") === palabras(b).join(" ");
+const agAuditor = (d, hoy) => {
+  const cots = d.cotizaciones || [], out = [];
+  const todas = hallazgosCompras({ ...d, ahora: hoy + "T18:00:00Z" });
+  out.push(...todas.filter(x => x.tipo === "aprobar"));
+  const hace = (c) => diasISO(isoDia(c.aprobadoAt || c.enviadaAt || c.createdAt), hoy);
+  const base = cots.filter(c => c.estado === "aprobada" && hace(c) <= 120);
+  const borradores = new Map((d.purchases || []).filter(p => p.status === "borrador" && p.origenSupply).map(p => [p.origenSupply?.cotizacionId || p.origenSupply?.quoteId || p.id, p]));
+  // Se auditan las que todavía se pueden frenar: por aprobar, o aprobadas cuyo pago sigue en borrador.
+  const enJuego = cots.filter(c => c.estado === "enviada" || (c.estado === "aprobada" && hace(c) <= 10));
+  enJuego.forEach(c => {
+    (c.lineas || []).forEach((l, i) => {
+      const pu = Number(l.puLps) || 0; if (!pu || !l.descripcion) return;
+      let mejor = null;
+      base.forEach(o => {
+        if (o.id === c.id || provIgual(o.provider, c.provider)) return;
+        (o.lineas || []).forEach(m => {
+          const pm = Number(m.puLps) || 0;
+          if (!pm || m.unidad !== l.unidad || !mismoMaterial(m.descripcion, l.descripcion)) return;
+          if (pm < pu * .9 && (!mejor || pm < mejor.pu)) mejor = { pu: pm, prov: o.provider, folio: o.folio, fecha: isoDia(o.aprobadoAt || o.createdAt) };
+        });
+      });
+      if (mejor) out.push(H(`aud-${c.id}-${i}`, c.estado === "enviada" ? "rojo" : "ambar", `${l.descripcion} · ${c.provider}`,
+        `L ${pu.toLocaleString("es-HN")} por ${l.unidad} · ${mejor.prov} lo dio a L ${mejor.pu.toLocaleString("es-HN")} el ${fechaCorta(mejor.fecha)} (${Math.round((1 - mejor.pu / pu) * 100)} % menos)`, c.folio, "geosupply"));
+    });
+    const ev = c.evaluacion;
+    if (c.estado === "enviada" && ev?.peor === "rojo") out.push(H(`aud-rojo-${c.id}`, "rojo", `${c.folio} · ${c.provider}`, "Viene más cara que el presupuesto del proyecto", c.folio, "geosupply"));
+  });
+  const vistos = new Set(); return out.filter(h => !vistos.has(h.id) && vistos.add(h.id));
+};
+
+// ── Almacén: pedidos del campo que esperan revisión o despacho ─────────
+const agPedidos = (d, hoy) => {
+  const out = [];
+  (d.solicitudes || []).forEach(s => {
+    const rev = (s.lineas || []).filter(l => l.estado === "revision_almacen"), pen = (s.lineas || []).filter(l => l.estado === "plantel_pendiente");
+    const dias = diasISO(isoDia(s.fechaEnvio || s.createdAt), hoy), vence = s.fechaRequeridaObra && s.fechaRequeridaObra <= hoy;
+    const lista = (ls) => ls.slice(0, 3).map(l => `${l.cantidad} ${l.unidad || ""} ${l.descripcion}`.replace(/\s+/g, " ")).join(" · ") + (ls.length > 3 ? ` · y ${ls.length - 3} más` : "");
+    if (rev.length) out.push(H(`ped-rev-${s.id}`, vence || dias >= 2 ? "rojo" : "ambar", `${s.folio} · ${s.projectCode} · revisar si hay`, lista(rev), s.folio, "geosupply"));
+    if (pen.length) out.push(H(`ped-pen-${s.id}`, vence || dias >= 2 ? "rojo" : "ambar", `${s.folio} · ${s.projectCode} · mandar del plantel`, lista(pen), s.folio, "geosupply"));
+  });
+  return out;
+};
+
 /** Los agentes de la oficina con lo que encontró cada uno. */
 export const DEF_AGENTES = [
-  { id: "solicitudes", zona: "compras", nombre: "Solicitudes", oficio: "Revisa lo que piden los residentes: pedidos repetidos del mismo material en un proyecto.", color: "#E8762D", fn: (d, hoy) => hallazgosCompras({ ...d, ahora: hoy + "T18:00:00Z" }).filter(x => x.tipo === "duplicado") },
-  { id: "cotizaciones", zona: "compras", nombre: "Cotizaciones", oficio: "Lo que lleva días por cotizar, cotizaciones por aprobar y renglones que no dicen el material.", color: "#5E8FD8", fn: (d, hoy) => hallazgosCompras({ ...d, ahora: hoy + "T18:00:00Z" }).filter(x => ["espera", "aprobar", "texto"].includes(x.tipo)) },
-  { id: "porpagar", zona: "compras", nombre: "Por pagar", oficio: "Borradores sin aprobar en GeoShopping, solicitudes con más de 14 días sin pago y pagos programados vencidos.", color: "#34A37A", fn: agPorPagar },
+  { id: "recepcion", zona: "compras", nombre: "Recepción", oficio: "Recibe lo que piden los ingenieros: lo que espera tu visto bueno, lo que viene fuera del presupuesto y lo pedido dos veces.", color: "#E8762D", fn: agRecepcion },
+  { id: "cotizaciones", zona: "compras", nombre: "Cotizaciones", oficio: "Lo que lleva días por cotizar y los renglones de cotización que no dicen el material.", color: "#5E8FD8", fn: (d, hoy) => hallazgosCompras({ ...d, ahora: hoy + "T18:00:00Z" }).filter(x => ["espera", "texto"].includes(x.tipo)) },
+  { id: "auditor", zona: "compras", nombre: "Auditor", oficio: "Antes de pagar: cotizaciones por aprobar, y si otro proveedor ya dio ese material más barato en los últimos 4 meses.", color: "#1D1D1F", fn: agAuditor },
+  { id: "porpagar", zona: "compras", nombre: "Por pagar", oficio: "Lo que hay que cargarle a la Lic. Carolina: borradores sin aprobar, solicitudes con más de 14 días sin pago y pagos programados vencidos.", color: "#34A37A", fn: agPorPagar },
   { id: "cierre", zona: "compras", nombre: "Cierre contable", oficio: "Compras pagadas hace más de 30 días que no se han cerrado con conta.", color: "#9B7BD4", fn: agCierre },
-  { id: "material", zona: "operaciones", nombre: "Material en obra", oficio: "Que cada proyecto con programación registre su día (lo que llegó y lo que quedó).", color: "#E8762D", fn: agMaterial },
-  { id: "jornales", zona: "operaciones", nombre: "Jornales", oficio: "Que nadie se pague doble en dos proyectos y que cada jornal tenga su identidad escaneada.", color: "#D9A13B", fn: agJornales },
-  { id: "rendimiento", zona: "operaciones", nombre: "Rendimiento", oficio: "Metros por hora de perforadoras y piloteadoras.", color: "#8E8E93", proximamente: true },
+  { id: "flota", zona: "logistica", nombre: "Flota", oficio: "Servicios por kilometraje, seguros y revisiones de los vehículos.", color: "#5E8FD8", fn: agFlota },
+  { id: "transporte", zona: "logistica", nombre: "Transporte", oficio: "Solicitudes de logística (personal, material, máquinas) sin atender.", color: "#9B7BD4", fn: agTransporte },
+  { id: "maquinas", zona: "logistica", nombre: "Maquinaria", oficio: "Mantenimientos de las máquinas por horómetro.", color: "#6E6A64", fn: agMaquinas },
+  { id: "asistencia", zona: "rrhh", nombre: "Asistencia", oficio: "Va a llenar el borrador de la hoja con los marcajes de GeoClock (2027: una tablet por proyecto).", color: "#8E8E93", proximamente: true },
+  { id: "horasextra", zona: "rrhh", nombre: "Horas extra", oficio: "Va a cargar las horas que Ana valida en campo con los ingenieros.", color: "#8E8E93", proximamente: true },
   { id: "contratos", zona: "rrhh", nombre: "Contratos", oficio: "Contratos vencidos o que vencen en los próximos 30 días.", color: "#5E8FD8", fn: agContratos },
   { id: "solrrhh", zona: "rrhh", nombre: "Solicitudes", oficio: "Vacaciones, permisos, constancias y reportes por decidir.", color: "#E86B8A", fn: agSolicitudesRRHH },
   { id: "evaluaciones", zona: "rrhh", nombre: "Evaluaciones", oficio: "Qué jefe no ha enviado las evaluaciones de su equipo.", color: "#34A37A", fn: agEvaluaciones },
-  { id: "envios", zona: "logistica", nombre: "Envíos del almacén", oficio: "Lo que el almacén tiene que mandar hoy o mañana según la planificación.", color: "#E8762D", fn: agEnvios },
-  { id: "flota", zona: "logistica", nombre: "Flota", oficio: "Servicios por kilometraje, seguros y revisiones de los vehículos.", color: "#5E8FD8", fn: agFlota },
-  { id: "maquinas", zona: "logistica", nombre: "Maquinaria", oficio: "Mantenimientos de las máquinas por horómetro.", color: "#6E6A64", fn: agMaquinas },
-  { id: "transporte", zona: "logistica", nombre: "Transporte", oficio: "Solicitudes de logística (personal, material, máquinas) sin atender.", color: "#9B7BD4", fn: agTransporte },
+  { id: "jornales", zona: "rrhh", nombre: "Jornales", oficio: "Que nadie se pague doble en dos proyectos y que cada jornal tenga su identidad escaneada.", color: "#D9A13B", fn: agJornales },
+  { id: "pedidos", zona: "almacen", nombre: "Pedidos del campo", oficio: "Lo que pidió el campo y el almacén tiene que revisar si hay o mandar del plantel.", color: "#E8762D", fn: agPedidos },
+  { id: "envios", zona: "almacen", nombre: "Envíos", oficio: "Lo que el almacén tiene que mandar hoy o mañana según la planificación.", color: "#5E8FD8", fn: agEnvios },
+  { id: "material", zona: "almacen", nombre: "Material en obra", oficio: "Que cada proyecto con programación registre su día (lo que llegó y lo que quedó).", color: "#34A37A", fn: agMaterial },
 ];
+
+/** Los vehículos para dibujarlos en el patio: forma, color y si algo está vencido. */
+export const flotaPatio = (vehiculos = [], hoy = isoDia(new Date())) => vehiculos.map(v => {
+  const t = `${v.type || ""} ${v.brand || ""} ${v.model || ""}`.toUpperCase();
+  const forma = /MOTO/.test(t) ? "moto" : /LOWBOY/.test(t) ? "lowboy" : /MIXER/.test(t) ? "mixer"
+    : /H100|K2700/.test(t) && !/DOBLE/.test(t) ? "camioncito" : /CAMION(?!ETA)|KENWORTH/.test(t) ? "camion"
+    : /PATHFINDER|TUCSON|WRANGLER|BRONCO/.test(t) ? "suv" : "pickup";
+  const c = String(v.color || "").toUpperCase();
+  const color = /ROJO/.test(c) ? "#D9483B" : /VERDE/.test(c) ? "#4E9A6B" : /ANARANJ|NARANJ/.test(c) ? "#E8762D" : /NEGRO/.test(c) ? "#3A3A3C"
+    : /AZUL GRIS/.test(c) ? "#8FA3B8" : /AZUL/.test(c) ? "#2F4E7E" : /GRIS/.test(c) ? "#A7A7AD" : "#F7F7F9";
+  let urgencia = "ok"; try { urgencia = estadoPreventivo(v, hoy).urgencia; } catch { /* sin plan */ }
+  return { id: v.id, plate: v.plate || "", nombre: [v.brand, v.model].filter(Boolean).join(" ").trim(), forma, color, estado: v.estado || "operativo", urgencia };
+});
 
 export const estadoAgente = (hallazgos, proximamente) => proximamente ? "proximamente" : hallazgos.some(h => h.nivel === "rojo") ? "te_necesita" : hallazgos.length ? "atento" : "al_dia";
 

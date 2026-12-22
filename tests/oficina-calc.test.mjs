@@ -59,14 +59,14 @@ test("oficina: cada agente reporta su estado y uno vacío queda al día", () => 
     solLog: [{ id: "l1", folio: "LOG-2026-0001", tipo: "material", estado: "pendiente", fecha: "2026-12-30" }, { id: "l2", estado: "completada" }],
   }, hoy);
   const de = (id) => r.find(a => a.id === id);
-  assert.equal(r.length, 14);
+  assert.equal(r.length, 17);
   assert.equal(de("contratos").hallazgos.length, 1);          // el de la persona inactiva no cuenta
   assert.equal(de("contratos").estado, "te_necesita");
   assert.equal(de("solrrhh").estado, "atento");               // de hoy: ámbar
   assert.equal(de("jornales").hallazgos.length, 1);
   assert.equal(de("transporte").estado, "atento");
   assert.equal(de("envios").estado, "al_dia");
-  assert.equal(de("rendimiento").estado, "proximamente");
+  assert.equal(de("asistencia").estado, "proximamente");
   assert.ok(r.every(a => !a.error), r.filter(a => a.error).map(a => a.id + ": " + a.error).join(" | "));
 });
 
@@ -75,4 +75,28 @@ test("oficina: estadoAgente y la key del corte de jornales", () => {
   assert.equal(estadoAgente([{ nivel: "info" }]), "atento");
   assert.equal(estadoAgente([]), "al_dia");
   assert.match(keysOficina("2026-12-22").corteActual, /^hr-jornal-\d{4}-\d{2}-\d{2}$/);
+});
+
+import { flotaPatio } from "../src/oficina-calc.js";
+test("oficina: recepción, auditor y pedidos del campo", () => {
+  const hoy = "2026-12-22";
+  const sol = (id, estado, extra = {}) => ({ id, folio: "SUP-" + id, projectCode: "P1", residente: "Ing. X", fechaEnvio: "2026-12-15T12:00:00Z", lineas: [{ id: "l" + id, estado, cantidad: 4, unidad: "m3", descripcion: "Arena", ...extra }] });
+  const cot = (id, provider, pu, estado, at) => ({ id, folio: "CTZ-" + id, provider, estado, createdAt: at, enviadaAt: at, aprobadoAt: at, lineas: [{ descripcion: "Varilla No.5 grado 60", unidad: "Lance", puLps: pu }] });
+  const r = correrAgentes({
+    solicitudes: [sol("1", "pendiente_coord", { fueraPresupuesto: true }), sol("2", "revision_almacen"), sol("3", "plantel_pendiente")],
+    cotizaciones: [cot("a", "FERRETERIA UNO", 100, "aprobada", "2026-11-20T12:00:00Z"), cot("b", "Ferretería Dos", 130, "enviada", "2026-12-22T12:00:00Z"), cot("c", "Ferretería Tres", 105, "enviada", "2026-12-22T12:00:00Z")],
+  }, hoy);
+  const de = (id) => r.find(a => a.id === id);
+  assert.equal(de("recepcion").hallazgos.length, 1);
+  assert.match(de("recepcion").hallazgos[0].detalle, /fuera del presupuesto.*sin justificación/);
+  assert.equal(de("pedidos").hallazgos.length, 2);
+  const caro = de("auditor").hallazgos.filter(h => h.id.startsWith("aud-"));
+  assert.equal(caro.length, 1);                              // la de 130; la de 105 está dentro del 10 %
+  assert.match(caro[0].detalle, /FERRETERIA UNO lo dio a L 100/);
+  assert.ok(r.every(a => !a.error), r.filter(a => a.error).map(a => a.id + ": " + a.error).join(" | "));
+});
+test("oficina: la forma de cada vehículo del patio", () => {
+  const f = flotaPatio([{ id: 1, type: "Camion / Cabezal", brand: "HYUNDAI", model: "HD65" }, { id: 2, type: "Pickup / Camioneta", brand: "NISSAN", model: "FRONTIER", color: "ROJO" }, { id: 3, type: "Motocicleta" }, { id: 4, type: "Camion / Cabezal", brand: "KIA", model: "K2700" }], "2026-12-22");
+  assert.deepEqual(f.map(v => v.forma), ["camion", "pickup", "moto", "camioncito"]);
+  assert.equal(f[1].color, "#D9483B");
 });

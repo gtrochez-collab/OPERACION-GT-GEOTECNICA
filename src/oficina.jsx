@@ -9,7 +9,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { store } from "./supabase.js";
 import { GT_CSS } from "./gt-ui.js";
 import { hoyISO } from "./fechas.js";
-import { correrAgentes, keysOficina } from "./oficina-calc.js";
+import { correrAgentes, keysOficina, flotaPatio } from "./oficina-calc.js";
 
 // ── Proyección isométrica ──────────────────────────────────────────────
 const TW = 64, TH = 32, ZH = 34;
@@ -24,18 +24,24 @@ function Caja({ x, y, z = 0, w, d, h, top, izq, der, stroke = "none", op = 1 }) 
   return <g opacity={op}><polygon points={l} fill={izq} stroke={stroke} strokeWidth=".6" /><polygon points={r} fill={der} stroke={stroke} strokeWidth=".6" /><polygon points={t} fill={top} stroke={stroke} strokeWidth=".6" /></g>;
 }
 
+// El edificio (izquierda) y el patio (derecha): almacén y parqueo de la flota.
 const ZONAS = [
-  { id: "compras", nombre: "COMPRAS", x: 1, y: 1, w: 12, h: 10, piso: "#FCEFE4", borde: "#F3D9C3" },
-  { id: "direccion", nombre: "DIRECCIÓN", x: 14, y: 1, w: 6, h: 10, piso: "#F4F0E9", borde: "#E5DDCF" },
-  { id: "operaciones", nombre: "OPERACIONES", x: 21, y: 1, w: 11, h: 10, piso: "#E8F4EC", borde: "#CBE5D4" },
-  { id: "rrhh", nombre: "RECURSOS HUMANOS", x: 1, y: 13, w: 13, h: 10, piso: "#EFEBFA", borde: "#DCD3F3" },
-  { id: "cafe", nombre: "CAFÉ", x: 15, y: 13, w: 5, h: 10, piso: "#F1F1F4", borde: "#E2E2E8", deco: true },
-  { id: "logistica", nombre: "LOGÍSTICA", x: 21, y: 13, w: 11, h: 10, piso: "#E7F0FB", borde: "#CCDDF3" },
+  { id: "compras", nombre: "COMPRAS", x: 1, y: 1, w: 16, h: 10, piso: "#FCEFE4", borde: "#F3D9C3", cols: 3 },
+  { id: "logistica", nombre: "LOGÍSTICA", x: 18, y: 1, w: 14, h: 10, piso: "#E7F0FB", borde: "#CCDDF3", cols: 3 },
+  { id: "rrhh", nombre: "RECURSOS HUMANOS", x: 1, y: 13, w: 16, h: 10, piso: "#EFEBFA", borde: "#DCD3F3", cols: 3 },
+  { id: "direccion", nombre: "COORDINACIÓN DE OPERACIONES", corto: "Mi oficina", x: 18, y: 13, w: 14, h: 10, piso: "#F6F1E8", borde: "#E6DCC9" },
+  { id: "almacen", nombre: "ALMACÉN", x: 36, y: 1, w: 16, h: 10, piso: "#F2EEE6", borde: "#DDD5C6", cols: 3, dy: 4.2, alto: 2.6 },
+  { id: "patio", nombre: "FLOTA", x: 36, y: 13, w: 16, h: 10, piso: "#E4E5EA", borde: "#D2D3DA", abierto: true },
 ];
-const ANCHO = 33, LARGO = 24;
+const EDIFICIO = { x: 0, y: 0, w: 33, h: 24 }, PATIO = { x: 35, y: 0, w: 18, h: 24 };
+const ANCHO = 53, LARGO = 24;
+const nombreCorto = (z) => z.corto || (z.nombre.charAt(0) + z.nombre.slice(1).toLowerCase());
 
-// Dónde va el escritorio de cada agente (2 columnas por zona).
-const puestoDe = (zona, i) => ({ x: zona.x + 2.2 + (i % 2) * 5, y: zona.y + 2.4 + Math.floor(i / 2) * 4 });
+// Dónde va el escritorio de cada agente dentro de su zona.
+const puestoDe = (zona, i) => { const c = zona.cols || 2; return { x: zona.x + 2 + (i % c) * 4.7, y: zona.y + 2.2 + (zona.dy || 0) + Math.floor(i / c) * 4 }; };
+
+// Aclara (f > 0) u oscurece (f < 0) un color.
+const tono = (hex, f) => { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f))); return `rgb(${c.join(",")})`; };
 
 const ESTADO = {
   te_necesita: { color: "#FF3B30", texto: "te necesita" },
@@ -136,53 +142,155 @@ function NombreEnPiso({ z }) {
   return <text transform={`matrix(${TW / 2} ${TH / 2} ${-TW / 2} ${TH / 2} ${ox} ${oy})`} fill="rgba(60,60,67,.16)" style={{ font: "800 .82px var(--sans, system-ui)", letterSpacing: ".12px" }}>{z.nombre}</text>;
 }
 
-function Decoracion() {
-  const cafe = ZONAS.find(z => z.id === "cafe");
+const LOMOS = ["#E8762D", "#5E8FD8", "#34A37A", "#D1D1D6", "#9B7BD4", "#3A3A3C"];
+function Estante({ x, y }) {
   return <g>
-    {/* café: barra, cafetera y sillones */}
-    <Caja x={cafe.x + .5} y={cafe.y + .6} w={4} d={1} h={.95} top="#FFFFFF" izq="#E5E5EA" der="#D1D1D6" stroke="rgba(0,0,0,.05)" />
-    <Caja x={cafe.x + 1} y={cafe.y + .8} w={.6} d={.55} h={.55} z={.95} top="#3A3A3C" izq="#48484A" der="#2C2C2E" />
-    <Caja x={cafe.x + 2.4} y={cafe.y + .85} w={.25} d={.25} h={.3} z={.95} top="#E8762D" izq="#E8762D" der="#C96420" />
-    <Caja x={cafe.x + .8} y={cafe.y + 4} w={1.2} d={2.6} h={.45} top="#D9E5F2" izq="#C9D8E8" der="#B7C9DD" />
-    <Caja x={cafe.x + .8} y={cafe.y + 4} w={.35} d={2.6} h={.9} top="#C9D8E8" izq="#B7C9DD" der="#A9BCD2" />
-    <Caja x={cafe.x + 2.6} y={cafe.y + 4.6} w={1.2} d={1.4} h={.35} top="#FFFFFF" izq="#E5E5EA" der="#D1D1D6" />
-    <Caja x={cafe.x + .8} y={cafe.y + 7.6} w={2.6} d={1.1} h={.45} top="#F3D9C3" izq="#EACAAE" der="#DDB894" />
-    <Planta x={cafe.x + 4} y={cafe.y + 8.6} s={1.1} />
-    {/* plantas por las esquinas */}
-    <Planta x={1.4} y={9.6} /><Planta x={12} y={1.4} /><Planta x={31} y={1.4} s={1.15} /><Planta x={21.4} y={21.6} />
-    <Planta x={1.4} y={21.6} s={1.1} /><Planta x={13} y={21.6} /><Planta x={31} y={13.4} />
-    {/* estantes en la pared del fondo */}
-    {[[3, 1.05], [23, 1.05], [3, 13.05], [23, 13.05]].map(([x, y], i) => <g key={i}>
-      <Caja x={x} y={y} w={3} d={.35} h={1.5} top="#FFFFFF" izq="#E5E5EA" der="#D1D1D6" />
-      {[0, 1, 2, 3, 4, 5].map(j => <Caja key={j} x={x + .2 + j * .45} y={y + .06} w={.3} d={.25} h={.42 + (j % 3) * .08} z={.85} top={["#E8762D", "#5E8FD8", "#34A37A", "#D1D1D6", "#9B7BD4", "#3A3A3C"][j]} izq={["#E8762D", "#5E8FD8", "#34A37A", "#D1D1D6", "#9B7BD4", "#3A3A3C"][j]} der="rgba(0,0,0,.18)" />)}
-    </g>)}
+    <Caja x={x} y={y} w={3} d={.35} h={1.5} top="#FFFFFF" izq="#E5E5EA" der="#D1D1D6" />
+    {LOMOS.map((c, j) => <Caja key={j} x={x + .2 + j * .45} y={y + .06} w={.3} d={.25} h={.42 + (j % 3) * .08} z={.85} top={c} izq={c} der="rgba(0,0,0,.18)" />)}
   </g>;
 }
 
-// Tu escritorio en Dirección: junta lo que te necesita de todos.
-function TuEscritorio({ n, zoom, onElegir, activo }) {
+function Decoracion() {
+  return <g>
+    <Planta x={1.4} y={9.6} /><Planta x={15.8} y={1.4} /><Planta x={30.6} y={1.4} s={1.15} /><Planta x={18.4} y={9.6} />
+    <Planta x={1.4} y={21.6} s={1.1} /><Planta x={15.8} y={21.6} />
+    <Estante x={3} y={1.05} /><Estante x={8} y={1.05} /><Estante x={20} y={1.05} /><Estante x={3} y={13.05} /><Estante x={8} y={13.05} />
+  </g>;
+}
+
+// El almacén: racks altos con cajas al fondo y tarimas.
+function Almacen() {
+  const z = ZONAS.find(v => v.id === "almacen");
+  const cajas = ["#D9B88F", "#C9A477", "#E3C7A2", "#B8946A"];
+  return <g>
+    {[0, 1, 2].map(r => { const x = z.x + 1.2 + r * 5, y = z.y + .8; return <g key={r}>
+      {[0, 1, 2].map(n => <g key={n}>
+        <Caja x={x} y={y} z={.1 + n * .85} w={3.8} d={1.1} h={.08} top="#C7CAD1" izq="#AEB2BA" der="#9EA2AB" />
+        {[0, 1, 2, 3].map(k => (r + n + k) % 4 !== 3 && <Caja key={k} x={x + .15 + k * .9} y={y + .15} z={.18 + n * .85} w={.75} d={.8} h={.5 + ((r + k + n) % 2) * .12} top={tono(cajas[(r + n + k) % 4], .12)} izq={cajas[(r + n + k) % 4]} der={tono(cajas[(r + n + k) % 4], -.12)} />)}
+      </g>)}
+      {[[0, 0], [3.7, 0], [0, 1], [3.7, 1]].map(([dx, dy2], k) => <Caja key={k} x={x + dx} y={y + dy2} w={.1} d={.1} h={2.65} top="#E8762D" izq="#E8762D" der="#C96420" />)}
+    </g>; })}
+    {/* tarimas con sacos y un montacargas */}
+    <Caja x={z.x + 1.3} y={z.y + 3} w={1.4} d={1.2} h={.14} top="#C9A477" izq="#B8946A" der="#A6835B" />
+    <Caja x={z.x + 1.4} y={z.y + 3.08} z={.14} w={1.2} d={1} h={.55} top="#E9E6DF" izq="#D8D4CB" der="#C8C3B8" />
+    <Caja x={z.x + 13.4} y={z.y + 2.6} w={1.1} d={1.7} h={.55} z={.12} top="#F2B544" izq="#E8A52E" der="#D4921F" />
+    <Caja x={z.x + 13.5} y={z.y + 2.7} w={.9} d={.8} h={.7} z={.67} top="#3A3A3C" izq="#2C3440" der="#232A34" />
+    <Caja x={z.x + 13.45} y={z.y + 4.3} w={.08} d={.08} h={1.5} top="#3A3A3C" izq="#48484A" der="#2C2C2E" /><Caja x={z.x + 14.4} y={z.y + 4.3} w={.08} d={.08} h={1.5} top="#3A3A3C" izq="#48484A" der="#2C2C2E" />
+    <Planta x={z.x + 14.6} y={z.y + 8.6} />
+  </g>;
+}
+
+// Un vehículo de la flota visto en isométrico (el frente mira hacia nosotros).
+const VIDRIO = "#2C3440";
+function Vehiculo({ v, x, y, zoom, onClick }) {
+  // Las piezas se describen a lo largo de "y" y se dibujan giradas: el largo queda sobre x, así se ve el costado.
+  const Q = (p) => <Caja {...p} x={x + (p.y - y)} y={y + (p.x - x)} w={p.d} d={p.w} />;
+  const c = v.color, top = tono(c, .1), izq = tono(c, -.08), der = tono(c, -.2);
+  const rueda = () => null;
+  const f = v.forma; let largo = 2.5, alto = 1.2, cuerpo;
+  if (f === "moto") { largo = 1.5; alto = .8; cuerpo = <><Q x={x + .45} y={y + .2} w={.26} d={1.3} h={.5} z={.1} top="#3A3A3C" izq="#2C2C2E" der="#1C1C1E" /><Q x={x + .4} y={y + .5} w={.36} d={.6} h={.22} z={.6} top={top} izq={izq} der={der} stroke="rgba(0,0,0,.16)" /></>; }
+  else if (f === "lowboy") { largo = 3.6; alto = .7; cuerpo = <>{rueda(.2)}{rueda(.8)}<Q x={x} y={y} w={1.2} d={3.6} h={.16} z={.34} top="#8E8E93" izq="#6E6E73" der="#5A5A5F" /><Q x={x + .1} y={y + 3} w={1} d={.5} h={.3} z={.5} top="#6E6E73" izq="#5A5A5F" der="#48484A" /></>; }
+  else if (f === "camion" || f === "mixer" || f === "camioncito") {
+    const chico = f === "camioncito"; largo = chico ? 2.6 : 3.4; alto = chico ? 1.3 : 1.8;
+    const cab = largo - (chico ? .8 : .95), hc = chico ? .85 : 1.1;
+    cuerpo = <>{rueda(.35)}{rueda(cab + .15)}
+      <Q x={x} y={y} w={1.2} d={largo} h={.16} z={.3} top="#6E6E73" izq="#5A5A5F" der="#48484A" />
+      {f === "mixer" ? <><Q x={x + .1} y={y + .2} w={1} d={cab - .4} h={1.15} z={.46} top="#F7F7F9" izq="#E5E5EA" der="#D1D1D6" /><Q x={x + .08} y={y + .9} w={1.04} d={.3} h={1.19} z={.44} top="#E8762D" izq="#E8762D" der="#C96420" /></>
+        : chico ? <><Q x={x} y={y + .05} w={1.2} d={cab - .1} h={.1} z={.46} top="#C7CAD1" izq="#AEB2BA" der="#9EA2AB" />{[[0, 0], [1.12, 0]].map(([dx], k) => <Q key={k} x={x + dx} y={y + .05} w={.08} d={cab - .1} h={.3} z={.56} top="#D1D1D6" izq="#C7CAD1" der="#AEB2BA" />)}</>
+        : <Q x={x - .03} y={y + .05} w={1.26} d={cab - .12} h={1.2} z={.46} top="#FAFAFB" izq="#E8E8ED" der="#D7D7DD" stroke="rgba(0,0,0,.05)" />}
+      <Q x={x} y={y + cab} w={1.2} d={largo - cab} h={hc * .5} z={.46} top={top} izq={izq} der={der} stroke="rgba(0,0,0,.16)" />
+      <Q x={x + .02} y={y + cab + .02} w={1.16} d={largo - cab - .06} h={hc * .5} z={.46 + hc * .5} top={top} izq={VIDRIO} der={VIDRIO} />
+    </>;
+  } else {
+    const suv = f === "suv"; largo = 2.5; alto = 1.15;
+    cuerpo = <>{rueda(.3)}{rueda(1.7)}
+      <Q x={x} y={y} w={1.2} d={largo} h={.44} z={.24} top={top} izq={izq} der={der} stroke="rgba(0,0,0,.16)" />
+      <Q x={x + .06} y={y + (suv ? .25 : 1)} w={1.08} d={suv ? 1.6 : .95} h={.4} z={.68} top={top} izq={VIDRIO} der={VIDRIO} />
+    </>;
+  }
+  const parado = v.estado === "fuera_servicio" || v.estado === "reparacion";
+  const [ex, ey] = P(x + largo / 2, y + .6, alto + .55), k = 1 / Math.max(.55, Math.min(zoom, 1.6));
+  const alerta = v.urgencia === "vencido" ? "#FF3B30" : v.urgencia === "pronto" ? "#FF9F0A" : null;
+  return <g className="ofv-agente" opacity={parado ? .5 : 1} onClick={onClick}>
+    <polygon points={pts(P(x - .05, y - .1), P(x + largo + .1, y - .1), P(x + largo + .1, y + 1.35), P(x - .05, y + 1.35))} fill="rgba(0,0,0,.07)" />
+    {cuerpo}
+    {f !== "moto" && (f === "lowboy" ? [.5, 1.1] : [.6, largo - .65]).map((pos, n) => { const [wx, wy] = P(x + pos, y + 1.22, .2); return <g key={n}><ellipse cx={wx} cy={wy} rx={7} ry={7.6} fill="#1C1C1E" /><ellipse cx={wx} cy={wy} rx={3} ry={3.3} fill="#8E8E93" /></g>; })}
+    <title>{`${v.plate} · ${v.nombre}${parado ? " · " + v.estado.replace("_", " ") : ""}`}</title>
+    {zoom >= 1.3 || (alerta && zoom >= .8) ? <g transform={`translate(${ex} ${ey}) scale(${k})`}>
+      <rect x={-31} y={-9} width={62} height={18} rx={5} fill="#fff" stroke={alerta || "rgba(0,0,0,.25)"} strokeWidth={alerta ? 1.6 : 1} />
+      <text y={4} textAnchor="middle" fill="#1D1D1F" style={{ font: "700 9.5px var(--mono, ui-monospace, monospace)" }}>{v.plate.slice(0, 8) || "—"}</text>
+    </g> : alerta && <g transform={`translate(${ex} ${ey}) scale(${k})`}><circle r={5.5} fill={alerta} stroke="#fff" strokeWidth="2" /></g>}
+  </g>;
+}
+
+function Parqueo({ flota, zoom, onElegir }) {
+  const z = ZONAS.find(v => v.id === "patio");
+  const porCol = 6, carril = 1.58, paso = 3.9;
+  const orden = { camion: 0, mixer: 0, lowboy: 0, camioncito: 1, pickup: 2, suv: 2, moto: 3 };
+  const lista = [...flota].sort((a, b) => orden[a.forma] - orden[b.forma]);
+  const sitios = lista.map((v, i) => ({ v, x: z.x + .5 + Math.floor(i / porCol) * paso, y: z.y + .5 + (i % porCol) * carril }));
+  sitios.sort((a, b) => (a.x + a.y) - (b.x + b.y));
+  return <g>
+    {[0, 1, 2, 3].map(c => Array.from({ length: porCol + 1 }, (_, i) => { const x = z.x + .35 + c * paso, y = z.y + .32 + i * carril; return <line key={c + "-" + i} x1={P(x, y)[0]} y1={P(x, y)[1]} x2={P(x + 3.6, y)[0]} y2={P(x + 3.6, y)[1]} stroke="#fff" strokeWidth="2" opacity=".85" />; }))}
+    {sitios.map(s => <Vehiculo key={s.v.id} v={s.v} x={s.x} y={s.y} zoom={zoom} onClick={(e) => { e.stopPropagation(); onElegir(); }} />)}
+  </g>;
+}
+
+// Tu oficina: escritorio grande, pantalla de la operación, sala y mesa de reuniones.
+function MiOficina({ n, zoom, onElegir, activo, resumen }) {
   const d = ZONAS.find(z => z.id === "direccion");
-  const x = d.x + 1.6, y = d.y + 3.4;
-    const [ex, ey] = P(x + 1.4, y + 1.6, 2.6);
+  const x = d.x + 5.2, y = d.y + 3.2;
+  const [ex, ey] = P(x + 1.6, y + 1.7, 2.7);
   const k = 1 / Math.max(.55, Math.min(zoom, 1.6));
+  const alf = pts(P(d.x + 3.4, d.y + 2.2), P(d.x + 10.6, d.y + 2.2), P(d.x + 10.6, d.y + 7.2), P(d.x + 3.4, d.y + 7.2));
+  // la pantalla grande va en la pared del fondo (plano y = d.y)
+  const W = (px, pz) => P(d.x + px, d.y + .05, pz);
   return <g className="ofv-agente" onClick={(e) => { e.stopPropagation(); onElegir("vos"); }}>
-    <Caja x={x - .4} y={y + 4.2} w={3.6} d={1.6} h={.6} top="#FFFFFF" izq="#E5E5EA" der="#D1D1D6" stroke="rgba(0,0,0,.05)" />
-    {[0, 1, 2].map(i => <Caja key={i} x={x - .2 + i * 1.2} y={y + 6.05} w={.6} d={.5} h={.4} top="#D1D1D6" izq="#C7C7CC" der="#AEAEB2" />)}
-    <Caja x={x} y={y} w={2.8} d={3.2} h={.74} top="#FFFFFF" izq="#E5E5EA" der="#D1D1D6" stroke="rgba(0,0,0,.05)" />
-    <Caja x={x + .3} y={y + .9} w={.1} d={1.4} h={.7} z={.76} top="#2C2C2E" izq="#3A3A3C" der="#1C1C1E" />
-    <polygon className="ofv-pant" points={pts(P(x + .42, y + 1, .84), P(x + .42, y + 2.2, .84), P(x + .42, y + 2.2, 1.4), P(x + .42, y + 1, 1.4))} fill="#FFD3B0" />
-    <Caja x={x + 3.2} y={y + 1.25} w={.7} d={.7} h={.45} top="#3A3A3C" izq="#48484A" der="#2C2C2E" />
-    <g className="ofv-bob">{(() => { const [vx, vy] = P(x + 3.5, y + 1.6, .45); return <>
+    <polygon points={alf} fill="#EADFCB" stroke="#DCCDB2" strokeWidth="1" />
+    {/* pantalla de la operación */}
+    <polygon points={pts(W(4, .45), W(10, .45), W(10, 1.6), W(4, 1.6))} fill="#1D1D1F" stroke="#3A3A3C" strokeWidth="2" />
+    {resumen.map((r, i) => { const bx = 4.5 + i * 1.1, h = .15 + .75 * r.frac; return <g key={r.id}>
+      <polygon points={pts(W(bx, .6), W(bx + .6, .6), W(bx + .6, .6 + h), W(bx, .6 + h))} fill={r.rojos ? "#FF6B5E" : "#5FD38A"} className="ofv-pant" />
+    </g>; })}
+    {/* librero con el casco de oro */}
+    <Estante x={d.x + .6} y={d.y + .2} />
+    <Caja x={d.x + 11.2} y={d.y + .3} w={1.6} d={.5} h={1} top="#FFFFFF" izq="#E5E5EA" der="#D1D1D6" />
+    <Caja x={d.x + 11.7} y={d.y + .38} w={.55} d={.34} h={.26} z={1} top="#F4D675" izq="#E9B949" der="#C9982A" /><Caja x={d.x + 11.62} y={d.y + .36} w={.72} d={.4} h={.06} z={1} top="#E9B949" izq="#C9982A" der="#B8891A" />
+    {/* escritorio grande con dos monitores */}
+    <Caja x={x} y={y} w={1.5} d={3.4} h={.74} top="#FFFFFF" izq="#E5E5EA" der="#D1D1D6" stroke="rgba(0,0,0,.05)" />
+    {[.35, 1.85].map((dy2, i) => <g key={i}>
+      <Caja x={x + .2} y={y + dy2} w={.1} d={1.25} h={.68} z={.76} top="#2C2C2E" izq="#3A3A3C" der="#1C1C1E" />
+      <polygon className="ofv-pant" points={pts(P(x + .32, y + dy2 + .08, .84), P(x + .32, y + dy2 + 1.17, .84), P(x + .32, y + dy2 + 1.17, 1.38), P(x + .32, y + dy2 + .08, 1.38))} fill={i ? "#BFD8F7" : "#FFD3B0"} />
+    </g>)}
+    <Caja x={x + .75} y={y + 1.25} w={.35} d={.7} h={.03} z={.74} top="#F2F2F7" izq="#D1D1D6" der="#C7C7CC" />
+    <Caja x={x + .8} y={y + 2.9} w={.2} d={.2} h={.18} z={.74} top="#E8762D" izq="#E8762D" der="#C96420" />
+    <Caja x={x + 1.9} y={y + 1.35} w={.75} d={.75} h={.45} top="#3A3A3C" izq="#48484A" der="#2C2C2E" />
+    <g className="ofv-bob">{(() => { const [vx, vy] = P(x + 2.25, y + 1.72, .45); return <>
       <rect x={vx - 12} y={vy - 27} width={24} height={29} rx={11} fill="#1D1D1F" />
       <circle cx={vx - 1} cy={vy - 36} r={10} fill="#E8B48A" />
       <path d={`M${vx - 11} ${vy - 36} a10 10 0 0 1 20 -1 q-4 6 -10 7 q-6 -1 -10 -6z`} fill="#2A1E17" />
       <path d={`M${vx - 10} ${vy - 17} l-13 6`} stroke="#E8B48A" strokeWidth="5" strokeLinecap="round" />
     </>; })()}</g>
-    <g transform={`translate(${ex} ${ey}) scale(${k})`}>
-      <rect x={-44} y={-14} width={88} height={28} rx={14} fill="#1D1D1F" stroke={activo ? "#E8762D" : "none"} strokeWidth="2" />
-      <text x={-30} y={4.5} fill="#fff" style={{ font: "700 12.5px var(--sans, system-ui)" }}>Vos</text>
-      {n > 0 && <g className="ofv-pulso"><rect x={2} y={-9} width={36} height={18} rx={9} fill="#FF3B30" /><text x={20} y={4} textAnchor="middle" fill="#fff" style={{ font: "700 10.5px var(--sans, system-ui)" }}>{n}</text></g>}
-    </g>
+    <Caja x={x + 2.55} y={y + 1.38} w={.13} d={.7} h={.7} top="#48484A" izq="#3A3A3C" der="#2C2C2E" />
+    {/* sala: sofá, mesita y sillón */}
+    <Caja x={d.x + .8} y={d.y + 4.2} w={1.25} d={3} h={.45} top="#D9E5F2" izq="#C9D8E8" der="#B7C9DD" />
+    <Caja x={d.x + .8} y={d.y + 4.2} w={.35} d={3} h={.95} top="#C9D8E8" izq="#B7C9DD" der="#A9BCD2" />
+    <Caja x={d.x + 2.5} y={d.y + 5} w={1} d={1.4} h={.32} top="#FFFFFF" izq="#E5E5EA" der="#D1D1D6" />
+    <Caja x={d.x + 2.8} y={d.y + 5.4} w={.22} d={.22} h={.16} z={.32} top="#E8762D" izq="#E8762D" der="#C96420" />
+    <Planta x={d.x + .8} y={d.y + 8.2} s={1.25} /><Planta x={d.x + 12.8} y={d.y + 8.8} s={1.1} /><Planta x={d.x + 3.2} y={d.y + .5} />
+    {/* mesa de reuniones */}
+    <Caja x={d.x + 9.6} y={d.y + 6.9} w={3} d={1.5} h={.62} top="#FFFFFF" izq="#E5E5EA" der="#D1D1D6" stroke="rgba(0,0,0,.05)" />
+    {[0, 1, 2].map(i => <Caja key={i} x={d.x + 9.8 + i * 1} y={d.y + 8.6} w={.55} d={.5} h={.4} top="#D1D1D6" izq="#C7C7CC" der="#AEAEB2" />)}
+    {[0, 1, 2].map(i => <Caja key={"b" + i} x={d.x + 9.8 + i * 1} y={d.y + 6.2} w={.55} d={.5} h={.4} top="#D1D1D6" izq="#C7C7CC" der="#AEAEB2" />)}
+    {/* barra de café */}
+    <Caja x={d.x + 5} y={d.y + 8.4} w={3} d={.9} h={.9} top="#FFFFFF" izq="#E5E5EA" der="#D1D1D6" stroke="rgba(0,0,0,.05)" />
+    <Caja x={d.x + 5.3} y={d.y + 8.55} w={.55} d={.5} h={.5} z={.9} top="#3A3A3C" izq="#48484A" der="#2C2C2E" />
+    <Caja x={d.x + 6.6} y={d.y + 8.6} w={.22} d={.22} h={.26} z={.9} top="#E8762D" izq="#E8762D" der="#C96420" />
+    {zoom >= .6 && <g transform={`translate(${ex} ${ey}) scale(${k})`}>
+      <rect x={-112} y={-15} width={224} height={30} rx={15} fill="#1D1D1F" stroke={activo ? "#E8762D" : "none"} strokeWidth="2" />
+      <text x={n > 0 ? -98 : 0} y={4.5} textAnchor={n > 0 ? "start" : "middle"} fill="#fff" style={{ font: "700 12px var(--sans, system-ui)" }}>Coordinador de Operaciones</text>
+      {n > 0 && <g className="ofv-pulso"><rect x={76} y={-9} width={28} height={18} rx={9} fill="#FF3B30" /><text x={90} y={4} textAnchor="middle" fill="#fff" style={{ font: "700 10.5px var(--sans, system-ui)" }}>{n}</text></g>}
+    </g>}
   </g>;
 }
 
@@ -210,7 +318,7 @@ function Panel({ sel, agentes, onCerrar, onAbrir, onElegir, chica }) {
     <div style={{ padding: "18px 18px 12px", display: "flex", gap: 12, alignItems: "flex-start" }}>
       <div style={{ width: 44, height: 44, borderRadius: 999, background: esVos ? "#1D1D1F" : a.color, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", font: "700 15px/1 var(--sans)" }}>{esVos ? "Vos" : a.nombre.slice(0, 2).toUpperCase()}</div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ font: "600 11px/1 var(--sans)", color: "#86868B", letterSpacing: ".06em", textTransform: "uppercase" }}>{esVos ? "Dirección" : zona?.nombre}</div>
+        <div style={{ font: "600 11px/1 var(--sans)", color: "#86868B", letterSpacing: ".06em", textTransform: "uppercase" }}>{esVos ? "Coordinación de Operaciones" : zona?.nombre}</div>
         <div style={{ font: "700 19px/1.2 var(--sans)", color: "#1D1D1F", marginTop: 4 }}>{esVos ? "Lo que te necesita" : `Agente de ${a.nombre}`}</div>
         {!esVos && <div style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 8, padding: "4px 10px", borderRadius: 999, background: "rgba(0,0,0,.04)", font: "600 12px/1 var(--sans)", color: "#1D1D1F" }}><span style={{ width: 7, height: 7, borderRadius: 7, background: est.color }} />{est.texto}{lista.length ? ` · ${lista.length}` : ""}</div>}
       </div>
@@ -245,6 +353,7 @@ function Panel({ sel, agentes, onCerrar, onAbrir, onElegir, chica }) {
 
 export default function OficinaModule({ onBack, userName, onAbrirModulo }) {
   const [agentes, setAgentes] = useState(null);
+  const [flota, setFlota] = useState([]);
   const [cargando, setCargando] = useState(false);
   const [revisadoAt, setRevisadoAt] = useState(null);
   const [sel, setSel] = useState(null);
@@ -265,7 +374,7 @@ export default function OficinaModule({ onBack, userName, onAbrirModulo }) {
     const hoy = hoyISO(), K = keysOficina(hoy), datos = {};
     await Promise.all(Object.entries(K).map(async ([k, key]) => { try { datos[k] = await store.getCloud(key); } catch { datos[k] = null; } }));
     Object.keys(datos).forEach(k => { if (datos[k] == null && k !== "corteActual" && k !== "evalConfig") datos[k] = []; });
-    setAgentes(correrAgentes(datos, hoy)); setRevisadoAt(new Date()); setCargando(false);
+    setAgentes(correrAgentes(datos, hoy)); setFlota(flotaPatio(datos.vehiculos, hoy)); setRevisadoAt(new Date()); setCargando(false);
   }, []);
   useEffect(() => { revisar(); }, [revisar]);
   useEffect(() => { const f = () => setTam({ w: window.innerWidth, h: window.innerHeight }); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
@@ -354,6 +463,7 @@ export default function OficinaModule({ onBack, userName, onAbrirModulo }) {
     const m = {}; (agentes || []).forEach(a => (m[a.zona] ||= []).push(a)); return m;
   }, [agentes]);
   const teNecesitan = (agentes || []).filter(a => a.estado === "te_necesita");
+  const resumen = ZONAS.filter(z => porZona[z.id]).map(z => { const ag = porZona[z.id].filter(a => a.estado !== "proximamente"), rojos = ag.filter(a => a.estado === "te_necesita").length; return { id: z.id, rojos, frac: ag.length ? rojos / ag.length : 0 }; });
   const zoom = cam?.z || 1;
   const vb = cam ? `${cam.cx - tam.w / 2 / cam.z} ${cam.cy - tam.h / 2 / cam.z} ${tam.w / cam.z} ${tam.h / cam.z}` : `${TODO.x0} ${TODO.y0} ${TODO.x1 - TODO.x0} ${TODO.y1 - TODO.y0}`;
 
@@ -368,21 +478,28 @@ export default function OficinaModule({ onBack, userName, onAbrirModulo }) {
         <filter id="ofv-sombra" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="24" stdDeviation="26" floodColor="#000" floodOpacity=".14" /></filter>
       </defs>
       {/* la losa del piso */}
-      <g filter="url(#ofv-sombra)"><Caja x={0} y={0} z={-.5} w={ANCHO} d={LARGO} h={.5} top="#FAFAFB" izq="#E8E8ED" der="#DCDCE1" /></g>
+      <g filter="url(#ofv-sombra)"><Caja x={EDIFICIO.x} y={EDIFICIO.y} z={-.5} w={EDIFICIO.w} d={EDIFICIO.h} h={.5} top="#FAFAFB" izq="#E8E8ED" der="#DCDCE1" /></g>
+      {/* el patio: asfalto claro, con la calle que lo une al edificio */}
+      <g filter="url(#ofv-sombra)"><Caja x={PATIO.x} y={PATIO.y} z={-.5} w={PATIO.w} d={PATIO.h} h={.38} top="#EEEEF1" izq="#DADBE0" der="#CFD0D6" /></g>
+      <Caja x={EDIFICIO.x + EDIFICIO.w} y={10.6} z={-.5} w={PATIO.x - EDIFICIO.w} d={2.8} h={.38} top="#EEEEF1" izq="#DADBE0" der="#CFD0D6" />
       {/* zonas */}
       {ZONAS.map(z => {
         const atenuada = zonaSel && zonaSel !== z.id;
-                return <g key={z.id} className="ofv-zona" opacity={atenuada ? .45 : 1} onClick={siEsClic((e) => { e.stopPropagation(); setSel(null); entrarZona(z.id); })} style={{ cursor: z.deco ? "grab" : "pointer" }}>
+                return <g key={z.id} className="ofv-zona" opacity={atenuada ? .45 : 1} onClick={siEsClic((e) => { e.stopPropagation(); setSel(null); entrarZona(z.id); })} style={{ cursor: "pointer" }}>
           <polygon points={pts(P(z.x, z.y), P(z.x + z.w, z.y), P(z.x + z.w, z.y + z.h), P(z.x, z.y + z.h))} fill={z.piso} stroke={z.borde} strokeWidth="1.5" />
-          {/* paredes de vidrio al fondo */}
-          <polygon points={pts(P(z.x, z.y), P(z.x + z.w, z.y), P(z.x + z.w, z.y, 1.7), P(z.x, z.y, 1.7))} fill="rgba(255,255,255,.55)" stroke="rgba(255,255,255,.95)" strokeWidth="1.2" />
-          <polygon points={pts(P(z.x, z.y), P(z.x, z.y + z.h), P(z.x, z.y + z.h, 1.7), P(z.x, z.y, 1.7))} fill="rgba(255,255,255,.4)" stroke="rgba(255,255,255,.95)" strokeWidth="1.2" />
-          <polyline points={pts(P(z.x, z.y + z.h, 1.7), P(z.x, z.y, 1.7), P(z.x + z.w, z.y, 1.7))} fill="none" stroke="rgba(0,0,0,.08)" strokeWidth="1" />
+          {/* paredes al fondo: vidrio en las oficinas, lámina clara en el almacén; el parqueo va abierto */}
+          {!z.abierto && (() => { const a = z.alto || 1.7, lam = !!z.alto; return <>
+            <polygon points={pts(P(z.x, z.y), P(z.x + z.w, z.y), P(z.x + z.w, z.y, a), P(z.x, z.y, a))} fill={lam ? "#ECEDF1" : "rgba(255,255,255,.55)"} stroke="rgba(255,255,255,.95)" strokeWidth="1.2" />
+            <polygon points={pts(P(z.x, z.y), P(z.x, z.y + z.h), P(z.x, z.y + z.h, a), P(z.x, z.y, a))} fill={lam ? "#E2E3E8" : "rgba(255,255,255,.4)"} stroke="rgba(255,255,255,.95)" strokeWidth="1.2" />
+            <polyline points={pts(P(z.x, z.y + z.h, a), P(z.x, z.y, a), P(z.x + z.w, z.y, a))} fill="none" stroke="rgba(0,0,0,.08)" strokeWidth="1" />
+          </>; })()}
           <NombreEnPiso z={z} />
         </g>;
       })}
       <Decoracion />
-      <TuEscritorio n={teNecesitan.length} zoom={zoom} activo={sel === "vos"} onElegir={(id) => { if (gesto.current.movido > 6) return; elegirAgente(id); }} />
+      <g opacity={zonaSel && zonaSel !== "almacen" ? .45 : 1} style={{ transition: "opacity .45s", pointerEvents: "none" }}><Almacen /></g>
+      <g opacity={zonaSel && zonaSel !== "patio" ? .45 : 1} style={{ transition: "opacity .45s" }}><Parqueo flota={flota} zoom={zoom} onElegir={() => { if (gesto.current.movido > 6) return; setSel("flota"); setZonaSel("patio"); }} /></g>
+      <g opacity={zonaSel && zonaSel !== "direccion" ? .45 : 1} style={{ transition: "opacity .45s" }}><MiOficina n={teNecesitan.length} zoom={zoom} activo={sel === "vos"} resumen={resumen} onElegir={(id) => { if (gesto.current.movido > 6) return; elegirAgente(id); }} /></g>
       {puestos.map(p => <g key={p.a.id} opacity={zonaSel && zonaSel !== p.z.id ? .45 : 1} style={{ transition: "opacity .45s" }}>
         <Puesto a={p.a} x={p.x} y={p.y} zoom={zoom} activo={sel === p.a.id} onElegir={(id) => { if (gesto.current.movido > 6) return; elegirAgente(id); }} />
       </g>)}
@@ -392,8 +509,8 @@ export default function OficinaModule({ onBack, userName, onAbrirModulo }) {
         const [cx, cy] = P(z.x + z.w / 2, z.y, 2.1);
         const k = 1 / Math.max(.45, Math.min(zoom, 1.6));
         return <g key={z.id} opacity={zonaSel && zonaSel !== z.id ? .5 : 1} transform={`translate(${cx} ${cy}) scale(${k})`} style={{ pointerEvents: "none" }}>
-          <rect x={-80} y={-17} width={160} height={34} rx={17} fill="rgba(255,255,255,.94)" stroke="rgba(0,0,0,.06)" />
-          <text x={rojos ? -8 : 0} y={5} textAnchor="middle" fill="#1D1D1F" style={{ font: "700 13px var(--sans, system-ui)" }}>{z.nombre.charAt(0) + z.nombre.slice(1).toLowerCase()}</text>
+          <rect x={-84} y={-17} width={168} height={34} rx={17} fill="rgba(255,255,255,.94)" stroke="rgba(0,0,0,.06)" />
+          <text x={rojos ? -8 : 0} y={5} textAnchor="middle" fill="#1D1D1F" style={{ font: "700 13px var(--sans, system-ui)" }}>{nombreCorto(z)}</text>
           {rojos > 0 && <g className="ofv-pulso"><circle cx={62} cy={0} r={10} fill="#FF3B30" /><text x={62} y={4} textAnchor="middle" fill="#fff" style={{ font: "700 11px var(--sans, system-ui)" }}>{rojos}</text></g>}
         </g>;
       })}
@@ -421,7 +538,7 @@ export default function OficinaModule({ onBack, userName, onAbrirModulo }) {
     <div style={{ position: "absolute", left: 14, bottom: 14, zIndex: 4, display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start", ...(chica && sel ? { display: "none" } : {}) }}>
       <div className="ofv-vidrio" style={{ display: "flex", flexWrap: "nowrap", overflowX: "auto", gap: 4, padding: 5, borderRadius: 999, maxWidth: "calc(100vw - 28px)", scrollbarWidth: "none" }}>
         <button className="ofv-btn" onClick={verTodo} style={{ padding: "9px 13px", whiteSpace: "nowrap", flexShrink: 0, background: !zonaSel ? "#1D1D1F" : undefined, color: !zonaSel ? "#fff" : undefined, boxShadow: "none" }}>Todo el piso</button>
-        {ZONAS.filter(z => !z.deco).map(z => <button key={z.id} className="ofv-btn" onClick={() => { setSel(null); entrarZona(z.id); }} style={{ padding: "9px 13px", whiteSpace: "nowrap", flexShrink: 0, background: zonaSel === z.id ? "#1D1D1F" : "transparent", color: zonaSel === z.id ? "#fff" : undefined, boxShadow: "none" }}>{z.nombre.charAt(0) + z.nombre.slice(1).toLowerCase()}</button>)}
+        {ZONAS.filter(z => !z.deco).map(z => <button key={z.id} className="ofv-btn" onClick={() => { setSel(null); entrarZona(z.id); }} style={{ padding: "9px 13px", whiteSpace: "nowrap", flexShrink: 0, background: zonaSel === z.id ? "#1D1D1F" : "transparent", color: zonaSel === z.id ? "#fff" : undefined, boxShadow: "none" }}>{nombreCorto(z)}</button>)}
       </div>
       <div style={{ display: "flex", gap: 6 }}>
         <button className="ofv-btn" aria-label="Acercar" onClick={() => zoomEn(tam.w / 2, tam.h / 2, 1.3)} style={{ width: 38, height: 38, padding: 0, fontSize: 18 }}>+</button>
