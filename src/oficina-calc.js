@@ -310,23 +310,23 @@ const agPedidos = (d, hoy) => {
 
 /** Los agentes de la oficina con lo que encontró cada uno. */
 export const DEF_AGENTES = [
-  { id: "recepcion", zona: "compras", nombre: "Recepción", oficio: "Recibe lo que piden los ingenieros: lo que espera tu visto bueno, lo que viene fuera del presupuesto y lo pedido dos veces.", color: "#E8762D", fn: agRecepcion },
-  { id: "cotizaciones", zona: "compras", nombre: "Cotizaciones", oficio: "Lo que lleva días por cotizar y los renglones de cotización que no dicen el material.", color: "#5E8FD8", fn: (d, hoy) => hallazgosCompras({ ...d, ahora: hoy + "T18:00:00Z" }).filter(x => ["espera", "texto"].includes(x.tipo)) },
-  { id: "auditor", zona: "compras", nombre: "Auditor", oficio: "Antes de pagar: cotizaciones por aprobar, y si otro proveedor ya dio ese material más barato en los últimos 4 meses.", color: "#1D1D1F", fn: agAuditor },
-  { id: "porpagar", zona: "compras", nombre: "Por pagar", oficio: "Lo que hay que cargarle a la Lic. Carolina: borradores sin aprobar, solicitudes con más de 14 días sin pago y pagos programados vencidos.", color: "#34A37A", fn: agPorPagar },
-  { id: "cierre", zona: "compras", nombre: "Cierre contable", oficio: "Compras pagadas hace más de 30 días que no se han cerrado con conta.", color: "#9B7BD4", fn: agCierre },
-  { id: "flota", zona: "logistica", nombre: "Flota", oficio: "Servicios por kilometraje, seguros y revisiones de los vehículos.", color: "#5E8FD8", fn: agFlota },
-  { id: "transporte", zona: "logistica", nombre: "Transporte", oficio: "Solicitudes de logística (personal, material, máquinas) sin atender.", color: "#9B7BD4", fn: agTransporte },
-  { id: "maquinas", zona: "logistica", nombre: "Maquinaria", oficio: "Mantenimientos de las máquinas por horómetro.", color: "#6E6A64", fn: agMaquinas },
-  { id: "asistencia", zona: "rrhh", nombre: "Asistencia", oficio: "Va a llenar el borrador de la hoja con los marcajes de GeoClock (2027: una tablet por proyecto).", color: "#8E8E93", proximamente: true },
-  { id: "horasextra", zona: "rrhh", nombre: "Horas extra", oficio: "Va a cargar las horas que Ana valida en campo con los ingenieros.", color: "#8E8E93", proximamente: true },
-  { id: "contratos", zona: "rrhh", nombre: "Contratos", oficio: "Contratos vencidos o que vencen en los próximos 30 días.", color: "#5E8FD8", fn: agContratos },
-  { id: "solrrhh", zona: "rrhh", nombre: "Solicitudes", oficio: "Vacaciones, permisos, constancias y reportes por decidir.", color: "#E86B8A", fn: agSolicitudesRRHH },
-  { id: "evaluaciones", zona: "rrhh", nombre: "Evaluaciones", oficio: "Qué jefe no ha enviado las evaluaciones de su equipo.", color: "#34A37A", fn: agEvaluaciones },
-  { id: "jornales", zona: "rrhh", nombre: "Jornales", oficio: "Que nadie se pague doble en dos proyectos y que cada jornal tenga su identidad escaneada.", color: "#D9A13B", fn: agJornales },
-  { id: "pedidos", zona: "almacen", nombre: "Pedidos del campo", oficio: "Lo que pidió el campo y el almacén tiene que revisar si hay o mandar del plantel.", color: "#E8762D", fn: agPedidos },
-  { id: "envios", zona: "almacen", nombre: "Envíos", oficio: "Lo que el almacén tiene que mandar hoy o mañana según la planificación.", color: "#5E8FD8", fn: agEnvios },
-  { id: "material", zona: "almacen", nombre: "Material en obra", oficio: "Que cada proyecto con programación registre su día (lo que llegó y lo que quedó).", color: "#34A37A", fn: agMaterial },
+  { id: "recepcion", persona: "Lucía", zona: "compras", nombre: "Recepción", oficio: "Recibe lo que piden los ingenieros: lo que espera tu visto bueno, lo que viene fuera del presupuesto y lo pedido dos veces.", color: "#E8762D", fn: agRecepcion },
+  { id: "cotizaciones", persona: "Mateo", zona: "compras", nombre: "Cotizaciones", oficio: "Lo que lleva días por cotizar y los renglones de cotización que no dicen el material.", color: "#5E8FD8", fn: (d, hoy) => hallazgosCompras({ ...d, ahora: hoy + "T18:00:00Z" }).filter(x => ["espera", "texto"].includes(x.tipo)) },
+  { id: "auditor", persona: "Andrés", zona: "compras", nombre: "Auditor", oficio: "Antes de pagar: cotizaciones por aprobar, y si otro proveedor ya dio ese material más barato en los últimos 4 meses.", color: "#1D1D1F", fn: agAuditor },
+  { id: "porpagar", persona: "Sofía", zona: "compras", nombre: "Por pagar", oficio: "Lo que hay que cargarle a la Lic. Carolina: borradores sin aprobar, solicitudes con más de 14 días sin pago y pagos programados vencidos.", color: "#34A37A", fn: agPorPagar },
+  { id: "cierre", persona: "Valeria", zona: "compras", nombre: "Cierre contable", oficio: "Compras pagadas hace más de 30 días que no se han cerrado con conta.", color: "#9B7BD4", fn: agCierre },
+  { id: "flota", persona: "Diego", zona: "logistica", nombre: "Flota", oficio: "Servicios por kilometraje, seguros y revisiones de los vehículos.", color: "#5E8FD8", fn: agFlota },
+  { id: "transporte", persona: "Camila", zona: "logistica", nombre: "Transporte", oficio: "Solicitudes de logística (personal, material, máquinas) sin atender.", color: "#9B7BD4", fn: agTransporte },
+  { id: "maquinas", persona: "Tomás", zona: "logistica", nombre: "Maquinaria", oficio: "Mantenimientos de las máquinas por horómetro.", color: "#6E6A64", fn: agMaquinas },
+  { id: "asistencia", persona: "Elena", zona: "rrhh", nombre: "Asistencia", oficio: "Va a llenar el borrador de la hoja con los marcajes de GeoClock (2027: una tablet por proyecto).", color: "#8E8E93", proximamente: true },
+  { id: "horasextra", persona: "Pablo", zona: "rrhh", nombre: "Horas extra", oficio: "Va a cargar las horas que Ana valida en campo con los ingenieros.", color: "#8E8E93", proximamente: true },
+  { id: "contratos", persona: "Isabel", zona: "rrhh", nombre: "Contratos", oficio: "Contratos vencidos o que vencen en los próximos 30 días.", color: "#5E8FD8", fn: agContratos },
+  { id: "solrrhh", persona: "Daniela", zona: "rrhh", nombre: "Solicitudes", oficio: "Vacaciones, permisos, constancias y reportes por decidir.", color: "#E86B8A", fn: agSolicitudesRRHH },
+  { id: "evaluaciones", persona: "Gabriel", zona: "rrhh", nombre: "Evaluaciones", oficio: "Qué jefe no ha enviado las evaluaciones de su equipo.", color: "#34A37A", fn: agEvaluaciones },
+  { id: "jornales", persona: "Rosa", zona: "rrhh", nombre: "Jornales", oficio: "Que nadie se pague doble en dos proyectos y que cada jornal tenga su identidad escaneada.", color: "#D9A13B", fn: agJornales },
+  { id: "pedidos", persona: "Marcos", zona: "almacen", nombre: "Pedidos del campo", oficio: "Lo que pidió el campo y el almacén tiene que revisar si hay o mandar del plantel.", color: "#E8762D", fn: agPedidos },
+  { id: "envios", persona: "Julia", zona: "almacen", nombre: "Envíos", oficio: "Lo que el almacén tiene que mandar hoy o mañana según la planificación.", color: "#5E8FD8", fn: agEnvios },
+  { id: "material", persona: "Hugo", zona: "almacen", nombre: "Material en obra", oficio: "Que cada proyecto con programación registre su día (lo que llegó y lo que quedó).", color: "#34A37A", fn: agMaterial },
 ];
 
 /** Los vehículos para dibujarlos en el patio: forma, color y si algo está vencido. */
@@ -350,7 +350,7 @@ export const correrAgentes = (datos = {}, hoy = isoDia(new Date())) => DEF_AGENT
   if (!a.proximamente) { try { hallazgos = a.fn(datos, hoy) || []; } catch (e) { error = String(e?.message || e); } }
   const peso = { rojo: 0, ambar: 1, info: 2 };
   hallazgos = [...hallazgos].sort((x, y) => peso[x.nivel] - peso[y.nivel]);
-  return { id: a.id, zona: a.zona, nombre: a.nombre, oficio: a.oficio, color: a.color, hallazgos, error, estado: error ? "atento" : estadoAgente(hallazgos, a.proximamente) };
+  return { id: a.id, persona: a.persona, zona: a.zona, nombre: a.nombre, oficio: a.oficio, color: a.color, hallazgos, error, estado: error ? "atento" : estadoAgente(hallazgos, a.proximamente) };
 });
 
 /** Las keys que necesita la oficina (la del corte de jornales cambia cada 14 días). */
@@ -361,3 +361,41 @@ export const keysOficina = (hoy) => ({
   emps: "hr-emps5", contratos: "hr-contracts", solRRHH: "hr-solicitudes", evalConfig: "hr-eval-config", evaluaciones: "hr-evaluaciones",
   vehiculos: "lg-vehicles", solLog: "lg-solicitudes", maquinas: "mq-machines",
 });
+
+const CAT_INV = { materiales: "Materiales", mobiliario: "Mobiliario", otros: "Otros", computo: "Cómputo", insumos_perforacion: "Insumos de perforación", herramientas: "Herramientas", epp: "EPP" };
+/** Lo que se ve al tocar los racks: el inventario resumido y lo que hay en el Almacén Central. */
+export const inventarioOficina = (items = []) => {
+  const vivos = (items || []).filter(i => i && !i.eliminado);
+  const porCat = {}; vivos.forEach(i => { porCat[i.categoria || "otros"] = (porCat[i.categoria || "otros"] || 0) + 1; });
+  const cats = Object.entries(porCat).sort((a, b) => b[1] - a[1]).map(([k, n]) => H(`inv-cat-${k}`, "info", CAT_INV[k] || k, `${n} ${n === 1 ? "artículo" : "artículos"} en todas las ubicaciones`, "", "geoinventory"));
+  const alm = vivos.filter(i => i.ubicacionId === "almacen").sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es"))
+    .map(i => H(`inv-${i.id}`, "info", i.nombre || "Sin nombre", ["Almacén Central", i.cantidad != null && i.cantidad !== "" ? `${i.cantidad} ${i.unidad || ""}`.trim() : "", i.marca].filter(Boolean).join(" · "), i.codigo, "geoinventory"));
+  return { id: "inventario", zona: "almacen", titulo: "Inventario", nombre: "Inventario", sinPuesto: true, color: "#C9A477", estado: "al_dia", error: null,
+    oficio: `${vivos.length} artículos en GeoInventory. Abajo, el resumen por categoría y lo que está en el Almacén Central. Tocá cualquiera para abrir GeoInventory.`, hallazgos: [...cats, ...alm] };
+};
+
+// ── El chat con cada agente (sin IA todavía: entiende preguntas sencillas sobre lo que encontró) ──
+const norm = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const lista = (hs, n = 5) => hs.slice(0, n).map(h => `• ${h.titulo}${h.detalle ? ` — ${h.detalle}` : ""}`).join("\n") + (hs.length > n ? `\n…y ${hs.length - n} más.` : "");
+export const responderAgente = (a, pregunta) => {
+  const q = norm(pregunta).trim(), yo = a.persona || "tu agente", hs = a.hallazgos || [];
+  const rojos = hs.filter(h => h.nivel === "rojo"), ambar = hs.filter(h => h.nivel === "ambar");
+  if (a.estado === "proximamente") return { texto: `Hola, soy ${yo}. Todavía no empiezo a trabajar: ${a.oficio.charAt(0).toLowerCase() + a.oficio.slice(1)}` };
+  if (!q) return { texto: "" };
+  if (/^(hola|buen|que tal|hey|saludos)/.test(q)) return { texto: hs.length ? `Hola, soy ${yo} (${a.nombre}). Tengo ${hs.length} ${hs.length === 1 ? "cosa" : "cosas"} para vos${rojos.length ? `, ${rojos.length} urgentes` : ""}. Preguntame "qué es lo más urgente", "resumen" o el nombre de un proyecto.` : `Hola, soy ${yo} (${a.nombre}). Hoy todo está en orden por acá.` };
+  if (/(que haces|quien sos|quien eres|tu trabajo|de que te encargas|ayuda|que podes|que puedes)/.test(q)) return { texto: `Soy ${yo}. ${a.oficio}\nPodés preguntarme: "resumen", "lo más urgente", "lo más viejo", el nombre de un proyecto o proveedor, o "abrí el módulo".` };
+  if (/(abri|abre|abrir|llevame|ir al modulo|ver en el sistema)/.test(q)) { const m = hs[0]?.modulo; return m ? { texto: "Te llevo.", abrir: m } : { texto: "No tengo nada abierto para llevarte." }; }
+  if (/(urgent|rojo|importante|primero|prioridad|necesita)/.test(q)) return { texto: rojos.length ? `Lo urgente (${rojos.length}):\n${lista(rojos)}` : "No hay nada urgente. " + (ambar.length ? `Hay ${ambar.length} para estar atento.` : "") };
+  if (/(viej|antig|mas tiempo|lleva mas)/.test(q)) {
+    const dias = (h) => Number((String(h.detalle).match(/(\d+)\s*d[ií]as?/) || [])[1] || 0);
+    const orden = [...hs].sort((x, y) => dias(y) - dias(x)).filter(h => dias(h) > 0);
+    return { texto: orden.length ? `Lo que más lleva esperando:\n${lista(orden, 3)}` : "No tengo fechas para ordenarlas por antigüedad." };
+  }
+  if (/(resumen|cuant|como vamos|como esta|estado|todo|lista)/.test(q)) return { texto: hs.length ? `Tengo ${hs.length}: ${rojos.length} urgentes, ${ambar.length} para estar atento${hs.length - rojos.length - ambar.length ? ` y ${hs.length - rojos.length - ambar.length} informativas` : ""}.\n${lista(hs, 4)}` : "Todo en orden, no encontré nada." };
+  if (/(gracias|ok|listo|perfecto|dale)/.test(q)) return { texto: "Con gusto. Sigo pendiente." };
+  // Buscar por palabra: proyecto, proveedor, placa, persona, folio…
+  const pal = q.split(/[^a-z0-9#\-]+/).filter(w => w.length >= 3 && !["que","los","las","del","con","hay","tiene","sobre","para","por","como","esta","de"].includes(w));
+  const enc = pal.length ? hs.filter(h => pal.every(w => norm(`${h.titulo} ${h.detalle} ${h.folio}`).includes(w))) : [];
+  if (enc.length) return { texto: `Encontré ${enc.length}:\n${lista(enc)}` };
+  return { texto: pal.length ? `No tengo nada sobre "${pregunta.trim()}". Preguntame "resumen" o "lo más urgente".` : `Preguntame "resumen", "lo más urgente" o el nombre de un proyecto.` };
+};

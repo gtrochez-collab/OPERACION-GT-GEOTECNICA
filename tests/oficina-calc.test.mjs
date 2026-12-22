@@ -100,3 +100,17 @@ test("oficina: la forma de cada vehículo del patio", () => {
   assert.deepEqual(f.map(v => v.forma), ["camion", "pickup", "moto", "camioncito"]);
   assert.equal(f[1].color, "#D9483B");
 });
+
+import { responderAgente } from "../src/oficina-calc.js";
+test("oficina: el chat entiende saludos, urgencias y búsquedas", () => {
+  const a = { persona: "Lucía", nombre: "Recepción", oficio: "Recibe lo que piden.", estado: "te_necesita", hallazgos: [
+    { nivel: "rojo", titulo: "SUP-2026-0064 · TORRE ADOBE", detalle: "6 líneas esperan · hace 21 días", folio: "SUP-2026-0064", modulo: "geosupply" },
+    { nivel: "ambar", titulo: "SUP-2026-0071 · CATALEYA", detalle: "4 líneas · hace 19 días", folio: "SUP-2026-0071", modulo: "geosupply" }] };
+  assert.match(responderAgente(a, "Hola").texto, /Lucía.*2 cosas.*1 urgentes/);
+  assert.match(responderAgente(a, "¿qué es lo más urgente?").texto, /TORRE ADOBE/);
+  assert.doesNotMatch(responderAgente(a, "lo más urgente").texto, /CATALEYA/);
+  assert.match(responderAgente(a, "cataleya").texto, /Encontré 1/);
+  assert.match(responderAgente(a, "lo más viejo").texto, /^Lo que más lleva esperando:\n• SUP-2026-0064/);
+  assert.equal(responderAgente(a, "abrí el módulo").abrir, "geosupply");
+  assert.match(responderAgente(a, "presa").texto, /No tengo nada/);
+});
