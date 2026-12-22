@@ -80,7 +80,7 @@ test("oficina: estadoAgente y la key del corte de jornales", () => {
 import { flotaPatio } from "../src/oficina-calc.js";
 test("oficina: recepción, auditor y pedidos del campo", () => {
   const hoy = "2026-12-22";
-  const sol = (id, estado, extra = {}) => ({ id, folio: "SUP-" + id, projectCode: "P1", residente: "Ing. X", fechaEnvio: "2026-12-15T12:00:00Z", lineas: [{ id: "l" + id, estado, cantidad: 4, unidad: "m3", descripcion: "Arena", ...extra }] });
+  const sol = (id, estado, extra = {}) => ({ id, folio: "SUP-" + id, projectCode: "P1", residente: "Ing. X", fechaEnvio: "2026-12-15T12:00:00Z", lineas: [{ id: "l" + id, estado, cantidad: 4, unidad: "m3", descripcion: ["", "Arena", "Cemento", "Escritorio"][id], ...extra }] });
   const cot = (id, provider, pu, estado, at) => ({ id, folio: "CTZ-" + id, provider, estado, createdAt: at, enviadaAt: at, aprobadoAt: at, lineas: [{ descripcion: "Varilla No.5 grado 60", unidad: "Lance", puLps: pu }] });
   const r = correrAgentes({
     solicitudes: [sol("1", "pendiente_coord", { fueraPresupuesto: true }), sol("2", "revision_almacen"), sol("3", "plantel_pendiente")],
