@@ -171,7 +171,7 @@ function Decoracion() {
 // El rótulo de la empresa, parado sobre el borde del fondo del edificio.
 const LOGO_URL = `${import.meta.env.BASE_URL}brand/logo-color.png`;
 function Rotulo() {
-  const x0 = 9.5, y0 = .12, arriba = 5.3, alto = 2.3, ancho = 14;
+  const x0 = 9, y0 = .12, arriba = 5.3, alto = 2.3, ancho = 15;
   const [ox, oy] = P(x0, y0, arriba);
   return <g style={{ pointerEvents: "none" }}>
     {[1.2, ancho - 1.4].map((u, i) => <Caja key={i} x={x0 + u} y={y0 - .05} w={.2} d={.2} h={arriba - alto} top="#C7CAD1" izq="#AEB2BA" der="#9EA2AB" />)}
@@ -181,7 +181,7 @@ function Rotulo() {
         <rect x={0} y={0} width={ancho} height={alto} fill="#FFFFFF" />
         <rect x={0} y={alto - .09} width={ancho} height={.09} fill="#E8762D" />
         <svg x={.45} y={.3} width={1.7} height={1.7} viewBox="0 0 523 523" preserveAspectRatio="xMinYMid slice"><image href={LOGO_URL} width="1443" height="523" /></svg>
-        <text x={2.5} y={1.52} fill="#4A4A4F" style={{ font: "800 1.18px var(--sans, system-ui)", letterSpacing: ".1px" }}>GEOTECNICA <tspan fill="#E8762D">GROUP</tspan></text>
+        <text x={2.5} y={1.48} textLength={ancho - 3.1} lengthAdjust="spacingAndGlyphs" fill="#4A4A4F" style={{ font: "800 1.05px var(--sans, system-ui)" }}>GEOTECNICA <tspan fill="#E8762D">GROUP</tspan></text>
       </g>
     </g>
   </g>;
