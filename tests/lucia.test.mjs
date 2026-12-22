@@ -17,24 +17,30 @@ test("lucía: ignora canceladas y aprueba lo que ya aprobaste antes", () => {
   assert.equal(P.length, 1);
   assert.equal(P[0].accion, "aprobar");
   assert.equal(P[0].folio, "SUP-3");
-  assert.ok(P[0].porque.some(t => /Ya le aprobaste Amix Grout.*SUP-1/.test(t)));
-  assert.ok(P[0].porque.some(t => /Último precio: L 511/.test(t)));
+  assert.ok(P[0].porque.some(t => /Ya le aprobaste esto antes \(SUP-1\)/.test(t)));
+  assert.ok(P[0].porque.some(t => /Se compra con Lazarus/.test(t)));
+  assert.equal(P[0].lineas[0].donde.proveedor, "Lazarus");
+  assert.ok(P[0].porque.length <= 4 && P[0].porque.every(t => t.length < 120), "corto");
 });
 
 test("lucía: devuelve lo pedido dos veces y lo caro sin justificar; lo barato no se frena", () => {
   const primera = S("1", [L("a", "Varilla No.5 grado 40", { estado: "por_cotizar" })], { fechaEnvio: "2026-12-10T12:00:00Z" });
-  const doble = S("2", [L("b", "Varilla No.5 grado 40")]);
+  const doble = S("2", [L("b", "Varilla No.5 grado 40")], { fechaEnvio: "2026-12-11T12:00:00Z" });
+  // Otra cantidad = adicional: no se devuelve (22-dic, Gerson: "pueden ser 2 solicitudes distintas").
+  const adicional = S("5", [L("e", "Varilla No.5 grado 40", { cantidad: 40 })]);
   const cara = S("3", [L("c", "Bomba sumergible", { fueraPresupuesto: true, unidad: "Unidad", cantidad: 1 })]);
   const barata = S("4", [L("d", "Clavos de 3 pulgadas", { fueraPresupuesto: true, unidad: "Libra" })]);
   const cots = [{ id: "x", provider: "Ferre", estado: "aprobada", aprobadoAt: "2026-12-01", lineas: [{ descripcion: "Bomba sumergible", unidad: "Unidad", puLps: 25000 }, { descripcion: "Clavos de 3 pulgadas", unidad: "Libra", puLps: 30 }] }];
-  const P = propuestasLucia({ solicitudes: [primera, doble, cara, barata], cotizaciones: cots }, hoy);
+  const P = propuestasLucia({ solicitudes: [primera, doble, adicional, cara, barata], cotizaciones: cots }, hoy);
   const de = (f) => P.find(p => p.folio === f);
   assert.equal(de("SUP-2").accion, "devolver");
-  assert.match(de("SUP-2").motivo, /Ya está pedido en la SUP-1/);
+  assert.match(de("SUP-2").motivo, /Parece repetido: la SUP-1/);
+  assert.equal(de("SUP-5").accion, "aprobar");
+  assert.ok(de("SUP-5").porque.some(t => /parece adicional/.test(t)));
   assert.equal(de("SUP-3").accion, "devolver");
   assert.match(de("SUP-3").motivo, /justificado/);
   assert.equal(de("SUP-4").accion, "aprobar");
-  assert.ok(de("SUP-4").porque.some(t => /no vale la pena frenar/.test(t)));
+  assert.ok(de("SUP-4").porque.some(t => /es poco/.test(t)));
 });
 
 test("lucía: lo que le dijiste que no baja su confianza", () => {

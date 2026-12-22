@@ -9,7 +9,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { store } from "./supabase.js";
 import { GT_CSS } from "./gt-ui.js";
 import { hoyISO } from "./fechas.js";
-import { correrAgentes, keysOficina, flotaPatio, inventarioOficina, responderAgente, responderTodos } from "./oficina-calc.js";
+import { correrAgentes, keysOficina, flotaPatio, inventarioOficina, responderAgente, responderTodos, saberCompras, guiaCompras } from "./oficina-calc.js";
 import { propuestasLucia, ideasLucia, aplicarPropuestaEnSolicitud } from "./lucia.js";
 
 
@@ -491,11 +491,10 @@ function TarjetaPropuesta({ p, puede, ocupada, onAprobar, onDescartar }) {
     <div style={{ font: "700 14.5px/1.3 var(--sans)", color: "#1D1D1F", marginTop: 9 }}>{p.titulo}</div>
     <div style={{ font: "500 12px/1.4 var(--sans)", color: "#86868B", marginTop: 2 }}>{p.proyecto} · {String(p.residente || "").split(".")[0]} · {p.espera === 0 ? "llegó hoy" : `espera hace ${p.espera} ${p.espera === 1 ? "día" : "días"}`}{p.estimado > 0 ? ` · ≈ L ${Math.round(p.estimado).toLocaleString("es-HN")}${p.conPrecio < p.lineas.length ? " (sin precio de todo)" : ""}` : ""}</div>
     <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 2 }}>
-      {p.lineas.map(l => <div key={l.id} style={{ font: "500 12.5px/1.35 var(--sans)", color: "#3A3A3C" }}>· {Number(l.cantidad).toLocaleString("es-HN")} {l.unidad} {l.descripcion}</div>)}
+      {p.lineas.map(l => <div key={l.id} style={{ font: "500 12.5px/1.35 var(--sans)", color: "#3A3A3C" }}>· {Number(l.cantidad).toLocaleString("es-HN")} {l.unidad} {l.descripcion}{l.donde ? <span style={{ color: "#86868B" }}> — {l.donde.proveedor}</span> : null}</div>)}
     </div>
     <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 14, background: "rgba(0,0,0,.035)" }}>
-      <div style={{ font: "700 11px/1 var(--sans)", color: "#86868B", letterSpacing: ".04em", textTransform: "uppercase", marginBottom: 6 }}>Por qué</div>
-      {p.porque.map((t, i) => <div key={i} style={{ font: "500 12.5px/1.45 var(--sans)", color: "#1D1D1F", marginTop: i ? 4 : 0 }}>{t}</div>)}
+      {p.porque.map((t, i) => <div key={i} style={{ font: "500 12.5px/1.4 var(--sans)", color: "#1D1D1F", marginTop: i ? 3 : 0 }}>· {t}</div>)}
     </div>
     {dev && <div style={{ marginTop: 10 }}>
       <div style={{ font: "600 11.5px/1.3 var(--sans)", color: "#86868B", marginBottom: 4 }}>Lo que va a leer el ingeniero</div>
@@ -557,6 +556,31 @@ function PanelSala({ agentes, chica, onCerrar, onElegir }) {
   </div>;
 }
 
+// La guía de compras de Lucía: qué material, con quién se compra y a cuánto.
+function GuiaCompras({ guia }) {
+  const [q, setQ] = useState("");
+  const nq = q.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const lista = (nq ? guia.filter(g => (g.material + " " + g.proveedores.map(p => p.proveedor).join(" ")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes(nq)) : guia).slice(0, 80);
+  const lps = (v) => `L ${Number(v).toLocaleString("es-HN", { maximumFractionDigits: v < 100 ? 2 : 0 })}`;
+  return <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, borderTop: "1px solid rgba(0,0,0,.06)" }}>
+    <div style={{ padding: "12px 14px 8px" }}>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscá un material o proveedor…" style={{ width: "100%", boxSizing: "border-box", border: "1px solid rgba(0,0,0,.1)", borderRadius: 999, padding: "9px 14px", font: "500 13.5px/1.2 var(--sans)", fontFamily: "inherit", background: "#fff", outline: "none" }} />
+      <div style={{ font: "500 11.5px/1.3 var(--sans)", color: "#86868B", marginTop: 6, padding: "0 4px" }}>{guia.length} materiales que ya compramos o cotizamos. ★ = a quien más le compramos.</div>
+    </div>
+    <div style={{ overflowY: "auto", flex: 1, padding: "0 14px 14px" }}>
+      {lista.map(g => <div key={g.material} style={{ padding: "10px 4px", borderBottom: "1px solid rgba(0,0,0,.05)" }}>
+        <div style={{ font: "700 13px/1.3 var(--sans)", color: "#1D1D1F" }}>{g.material}</div>
+        {g.proveedores.map((p, i) => <div key={p.proveedor} style={{ display: "flex", gap: 8, alignItems: "baseline", marginTop: 3, font: `${i ? 500 : 600} 12.5px/1.35 var(--sans)`, color: i ? "#6E6E73" : "#1D1D1F" }}>
+          <span style={{ width: 12, color: "#E8762D" }}>{i ? "" : "★"}</span>
+          <span style={{ flex: 1, minWidth: 0 }}>{p.proveedor}{p.compras ? <span style={{ color: "#86868B", fontWeight: 500 }}> · {p.compras} {p.compras === 1 ? "compra" : "compras"}</span> : <span style={{ color: "#86868B", fontWeight: 500 }}> · cotizó</span>}{p.telefono ? <a href={`tel:${String(p.telefono).replace(/[^\d+]/g, "")}`} style={{ color: "#5E8FD8", fontWeight: 500, textDecoration: "none" }}> · {p.telefono}</a> : null}</span>
+          {p.puUltimo > 0 && <span style={{ font: "600 12px/1 var(--mono, ui-monospace, monospace)", color: "#3A3A3C", whiteSpace: "nowrap" }}>{lps(p.puUltimo)}{p.unidad ? <span style={{ color: "#86868B", fontWeight: 500 }}>/{p.unidad}</span> : null}</span>}
+        </div>)}
+      </div>)}
+      {!lista.length && <div style={{ padding: 20, font: "500 13.5px/1.4 var(--sans)", color: "#6E6E73" }}>No lo hemos comprado nunca: sería proveedor nuevo.</div>}
+    </div>
+  </div>;
+}
+
 function Panel({ sel, agentes, onCerrar, onAbrir, onElegir, chica, chats, setChats, puedeAprobar, trabajando, onAprobar, onDescartar }) {
   const [verTodos, setVerTodos] = useState(false);
   const [vista, setVista] = useState("hallazgos");
@@ -596,9 +620,9 @@ function Panel({ sel, agentes, onCerrar, onAbrir, onElegir, chica, chats, setCha
     </div>
     {!esVos && <div style={{ padding: "0 18px 12px", font: "500 13px/1.45 var(--sans)", color: "#6E6E73" }}>{a.oficio}</div>}
     {puedeChat && <div style={{ display: "flex", gap: 4, margin: "0 18px 12px", padding: 3, borderRadius: 999, background: "rgba(0,0,0,.05)" }}>
-      {[...((a.propuestas || []).length ? [["propuestas", `Propuestas · ${a.propuestas.length}`]] : []), ["hallazgos", `Encontró${lista.length ? ` · ${lista.length}` : ""}`], ["chat", `Hablar con ${a.persona || "el agente"}`]].map(([k, t]) => <button key={k} onClick={() => setVista(k)} style={{ flex: 1, border: "none", cursor: "pointer", padding: "8px 10px", borderRadius: 999, background: vista === k ? "#fff" : "transparent", boxShadow: vista === k ? "0 1px 3px rgba(0,0,0,.12)" : "none", font: "600 12.5px/1 var(--sans)", color: "#1D1D1F", fontFamily: "inherit" }}>{t}</button>)}
+      {[...((a.propuestas || []).length ? [["propuestas", `Propuestas · ${a.propuestas.length}`]] : []), ["hallazgos", `Encontró${lista.length ? ` · ${lista.length}` : ""}`], ...((a.guia || []).length ? [["guia", "Guía"]] : []), ["chat", `Hablar con ${a.persona || "el agente"}`]].map(([k, t]) => <button key={k} onClick={() => setVista(k)} style={{ flex: 1, border: "none", cursor: "pointer", padding: "8px 10px", borderRadius: 999, background: vista === k ? "#fff" : "transparent", boxShadow: vista === k ? "0 1px 3px rgba(0,0,0,.12)" : "none", font: "600 12.5px/1 var(--sans)", color: "#1D1D1F", fontFamily: "inherit" }}>{t}</button>)}
     </div>}
-    {puedeChat && vista === "propuestas" ? <div style={{ overflowY: "auto", borderTop: "1px solid rgba(0,0,0,.06)", flex: 1, paddingTop: 12 }}>
+    {puedeChat && vista === "guia" ? <GuiaCompras guia={a.guia} /> : puedeChat && vista === "propuestas" ? <div style={{ overflowY: "auto", borderTop: "1px solid rgba(0,0,0,.06)", flex: 1, paddingTop: 12 }}>
       {(a.propuestas || []).map(p => <TarjetaPropuesta key={p.id} p={p} puede={puedeAprobar} ocupada={trabajando} onAprobar={onAprobar} onDescartar={onDescartar} />)}
       {(a.ideas || []).length > 0 && <div style={{ margin: "4px 14px 16px" }}>
         <div style={{ font: "700 11px/1 var(--sans)", color: "#86868B", letterSpacing: ".04em", textTransform: "uppercase", margin: "8px 4px" }}>Ideas de {a.persona}</div>
@@ -677,7 +701,7 @@ export default function OficinaModule({ onBack, userName, onAbrirModulo }) {
     const ags = correrAgentes(datos, hoy);
     try {
       const lu = ags.find(a => a.id === "lucia");
-      if (lu) { lu.propuestas = propuestasLucia(datos, hoy); lu.ideas = ideasLucia(datos, hoy); if (lu.propuestas.length && lu.estado === "al_dia") lu.estado = "atento"; }
+      if (lu) { lu.saber = saberCompras(datos); lu.proveedores = datos.providers; lu.guia = guiaCompras(lu.saber, datos.providers); lu.propuestas = propuestasLucia(datos, hoy); lu.ideas = ideasLucia(datos, hoy); if (lu.propuestas.length && lu.estado === "al_dia") lu.estado = "atento"; }
     } catch (e) { console.warn("[Oficina] Lucía", e); }
     setAgentes([...ags, inventarioOficina(datos.items)]); setFlota(flotaPatio(datos.vehiculos, hoy)); setRevisadoAt(new Date()); setCargando(false);
   }, []);

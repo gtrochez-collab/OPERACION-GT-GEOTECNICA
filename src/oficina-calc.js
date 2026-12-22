@@ -11,7 +11,7 @@ const DIA = 86400000;
 const nrm = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const VACIAS = new Set(["de", "del", "la", "el", "y", "en", "para", "con", "por", "los", "las", "un", "una", "grado", "lance", "unidad", "bolsa", "rollo", "m3", "m", "9m"]);
 /** Palabras que dicen QUÉ es el material ("cemento", "varilla", "no5"…). */
-export const palabras = (t) => nrm(t).replace(/no\.\s*/g, "no").replace(/[^a-z0-9/ ]+/g, " ").split(/\s+/).filter(w => w.length > 1 && !VACIAS.has(w));
+export const palabras = (t) => nrm(t).replace(/no\.\s*/g, "no").replace(/(?:#|\bnum(?:ero)?\.?|\bno\s+)\s*(?=\d)/g, "no").replace(/[^a-z0-9/ ]+/g, " ").split(/\s+/).filter(w => w.length > 1 && !VACIAS.has(w));
 
 /** Días enteros entre dos instantes (hora de Honduras no importa: es un conteo grueso). */
 export const diasEntre = (desde, ahora) => {
@@ -64,10 +64,14 @@ export const hallazgosCompras = ({ solicitudes = [], cotizaciones = [], purchase
   abiertas.forEach((x, i) => abiertas.slice(i + 1).forEach(y => {
     if (x.s.id === y.s.id || x.s.projectCode !== y.s.projectCode || !mismoMaterial(x.l.descripcion, y.l.descripcion)) return;
     const k = [x.l.id, y.l.id].sort().join("|"); if (visto.has(k)) return; visto.add(k);
+    // 22-dic (Gerson): "pueden ser 2 solicitudes distintas". Solo parece repetido con la MISMA cantidad y pocos días de diferencia; si no, es un aviso suave.
+    const separados = diasEntre(x.s.fechaEnvio || x.s.createdAt, y.s.fechaEnvio || y.s.createdAt) || diasEntre(y.s.fechaEnvio || y.s.createdAt, x.s.fechaEnvio || x.s.createdAt);
+    const repetido = Number(x.l.cantidad) === Number(y.l.cantidad) && separados <= 3;
     out.push({
-      id: `dup-${k}`, tipo: "duplicado", nivel: "rojo", folio: `${x.s.folio} · ${y.s.folio}`, modulo: "geosupply",
-      titulo: `¿Pedido dos veces? ${x.l.descripcion}`,
-      detalle: `${x.s.projectCode}: ${x.l.cantidad} en ${x.s.folio} y ${y.l.cantidad} en ${y.s.folio}`,
+      id: `dup-${k}`, tipo: "duplicado", nivel: repetido ? "ambar" : "info", folio: `${x.s.folio} · ${y.s.folio}`, modulo: "geosupply",
+      titulo: repetido ? `Parece repetido: ${x.l.descripcion}` : `También en otra solicitud: ${x.l.descripcion}`,
+      detalle: repetido ? `${x.s.projectCode}: la misma cantidad (${x.l.cantidad}) en ${x.s.folio} y ${y.s.folio}, ${separados === 0 ? "el mismo día" : `con ${separados} ${separados === 1 ? "día" : "días"} de diferencia`}`
+        : `${x.s.projectCode}: ${x.l.cantidad} en ${x.s.folio} y ${y.l.cantidad} en ${y.s.folio} — probablemente adicional`,
     });
   }));
 
@@ -391,7 +395,7 @@ export const keysOficina = (hoy) => ({
   jornaleros: "hr-jornaleros", corteActual: `hr-jornal-${corteDe(hoy).id}`,
   emps: "hr-emps5", contratos: "hr-contracts", solRRHH: "hr-solicitudes", evalConfig: "hr-eval-config", evaluaciones: "hr-evaluaciones",
   vehiculos: "lg-vehicles", solLog: "lg-solicitudes", maquinas: "mq-machines",
-  decisiones: "of-decisiones",
+  decisiones: "of-decisiones", providers: "cp-providers",
 });
 
 const CAT_INV = { materiales: "Materiales", mobiliario: "Mobiliario", otros: "Otros", computo: "Cómputo", insumos_perforacion: "Insumos de perforación", herramientas: "Herramientas", epp: "EPP" };
@@ -416,6 +420,14 @@ export const responderAgente = (a, pregunta) => {
   if (!q) return { texto: "" };
   if (/^(hola|buen|que tal|hey|saludos)/.test(q)) return { texto: hs.length ? `Hola, soy ${yo} (${a.nombre}). Tengo ${hs.length} ${hs.length === 1 ? "cosa" : "cosas"} para vos${rojos.length ? `, ${rojos.length} urgentes` : ""}. Preguntame "qué es lo más urgente", "resumen" o el nombre de un proyecto.` : `Hola, soy ${yo} (${a.nombre}). Hoy todo está en orden por acá.` };
   if (/(que haces|quien sos|quien eres|tu trabajo|de que te encargas|ayuda|que podes|que puedes)/.test(q)) return { texto: `Soy ${yo}. ${a.oficio}\nPodés preguntarme: "resumen", "lo más urgente", "lo más viejo", el nombre de un proyecto o proveedor, o "abrí el módulo".` };
+  if (a.saber && /(donde|quien|proveedor|cotiz|vende|venden|compramos|compro|precio|cuanto cuesta|cuanto vale)/.test(q)) {
+    const PARAR = new Set("donde quien quienes proveedor proveedores cotizo cotizamos cotizar cotiza se lo la los las le vende venden compramos compro comprar precio precios cuanto cuesta vale el de del un una me dame decime sabes hay que para por con a en y o es esta mejor barato".split(" "));
+    const mat = q.split(/[^a-z0-9#/."-]+/).filter(w => w && !PARAR.has(w)).join(" ");
+    if (!mat) return { texto: `Decime qué material, por ejemplo: "¿dónde cotizo varilla #5?"` };
+    const lista = dondeCotizar(mat, a.saber, a.proveedores, true);
+    if (!lista.length) return { texto: `No tengo registro de "${mat}": nunca lo hemos cotizado ni comprado en el sistema. Sería un proveedor nuevo.` };
+    return { texto: `${lista[0].material}:\n${lista.map((r, i) => `${i ? "•" : "★"} ${r.proveedor} — ${r.compras ? `${r.compras} ${r.compras === 1 ? "compra" : "compras"}` : "solo cotizó"}${r.puUltimo ? `, último ${Lps(r.puUltimo)}${r.unidad ? `/${r.unidad}` : ""} (${String(r.ultimaAt).slice(8, 10)}/${String(r.ultimaAt).slice(5, 7)})` : ""}${r.puMin && r.puMin < r.puUltimo * .97 ? `, el más bajo ${Lps(r.puMin)}` : ""}${r.telefono ? ` · ${r.telefono}` : ""}`).join("\n")}` };
+  }
   if (/(propon|propuesta|que hago|recomend|que harias|decid)/.test(q)) { const ps = a.propuestas || []; return { texto: ps.length ? `Te tengo ${ps.length} ${ps.length === 1 ? "propuesta" : "propuestas"}:\n${ps.slice(0, 5).map(p => `• ${p.folio} · ${p.titulo} (confianza ${p.confianza})`).join("\n")}\nLas ves en la pestaña Propuestas: un toque y queda.` : "Por ahora no tengo nada que proponerte." }; }
   if (/(idea|mejorar|mejora|que cambiarias|sugerencia)/.test(q)) { const is = a.ideas || []; return { texto: is.length ? is.map(i => `• ${i.titulo}: ${i.detalle}`).join("\n") : "Todavía no veo nada que cambiaría. Te aviso cuando note algo que se repite." }; }
   if (/(abri|abre|abrir|llevame|ir al modulo|ver en el sistema)/.test(q)) { const m = hs[0]?.modulo; return m ? { texto: "Te llevo.", abrir: m } : { texto: "No tengo nada abierto para llevarte." }; }
@@ -466,4 +478,52 @@ export const responderTodos = (agentes = [], pregunta) => {
   if (!pal.length) return { texto: `Preguntanos "resumen", "lo urgente" o el nombre de un proyecto.`, partes: [] };
   const partes = vivos.map(a => { const enc = (a.hallazgos || []).filter(h => pal.every(w => norm(`${h.titulo} ${h.detalle} ${h.folio}`).includes(w))); return enc.length ? { ...quien(a), texto: lista(enc, 3), n: enc.length } : null; }).filter(Boolean).sort((x, y) => y.n - x.n);
   return { texto: partes.length ? `${partes.length} ${partes.length === 1 ? "sabe" : "saben"} algo de "${pregunta.trim()}":` : `Nadie tiene nada sobre "${pregunta.trim()}".`, partes };
+};
+
+// ── Lo que sabe Lucía de compras: dónde se cotiza cada material ─────────
+// Para decir DÓNDE se compra hay que ser más estricto: las medidas tienen que coincidir (tubo 2" ≠ tubo 6")
+// y la primera palabra también (cemento ≠ concreto).
+const medidas = (t) => [...new Set((String(t || "").match(/\d+(?:[.,/]\d+)?/g) || []).map(x => x.replace(",", ".")))];
+const pesoNum = (t) => (String(t || "").match(/\d[\d,]{2,}\s*(psi|lbs?|kg)/gi) || []).length;
+export const mismoParaComprar = (a, b, consulta = false) => {
+  const pa = palabras(a), pb = palabras(b);
+  if (!pa[0] || pa[0] !== pb[0] || !mismoMaterial(a, b)) return false;
+  const ma = medidas(a), mb = medidas(b);
+  // Una pregunta ("varilla 5") solo pide que sus números estén en el material; dos materiales, que traigan los mismos.
+  return consulta ? ma.every(x => mb.includes(x)) : ma.length === mb.length && ma.every(x => mb.includes(x)) || (pesoNum(a) && pesoNum(b) && ma.filter(x => mb.includes(x)).length >= Math.min(ma.length, mb.length));
+};
+const provClave = (t) => palabras(t).filter(w => !["s", "a", "de", "rl", "cv", "sa", "cia"].includes(w)).join(" ");
+/** Todo lo cotizado y comprado: [{material, unidad, proveedor, pu, at, gano}]. */
+export const saberCompras = ({ cotizaciones = [], purchases = [] } = {}) => {
+  const out = [];
+  (cotizaciones || []).forEach(c => { if (!c?.provider) return; (c.lineas || []).forEach(l => { const pu = Number(l.puLps) || 0; if (l.descripcion) out.push({ material: l.descripcion, unidad: l.unidad || "", proveedor: String(c.provider).trim(), pu, at: c.aprobadoAt || c.enviadaAt || c.createdAt || "", gano: c.estado === "aprobada", fuente: "cotización" }); }); });
+  (purchases || []).forEach(p => { if (!p?.provider || ["borrador", "rechazada", "anulada"].includes(p.status)) return; (p.lineas || []).forEach(l => { const q = Number(l.cantidad) || 0, m = Number(l.monto) || 0, nom = l.cot || l.sustituto?.nombre || l.nombre; if (nom) out.push({ material: nom, unidad: l.unidad || "", proveedor: String(p.provider).trim(), pu: q ? m / q : 0, at: p.paidAt || p.createdAt || "", gano: true, fuente: "compra" }); }); });
+  return out;
+};
+/** Dónde cotizar un material: proveedores que lo han dado, del que más se le compra al que menos. */
+export const dondeCotizar = (desc, saber = [], providers = [], consulta = false) => {
+  const g = new Map();
+  saber.filter(e => consulta ? mismoParaComprar(desc, e.material, true) : mismoParaComprar(e.material, desc)).forEach(e => {
+    const k = provClave(e.proveedor); if (!k) return;
+    const r = g.get(k) || { proveedor: e.proveedor, veces: 0, compras: 0, ultimaAt: "", puUltimo: 0, unidad: "", puMin: 0, material: e.material };
+    r.veces++; if (e.gano) r.compras++;
+    if (e.pu && (!r.puMin || e.pu < r.puMin)) r.puMin = e.pu;
+    if (String(e.at) >= r.ultimaAt) { r.ultimaAt = String(e.at); if (e.pu) { r.puUltimo = e.pu; r.unidad = e.unidad; } r.material = e.material; }
+    g.set(k, r);
+  });
+  return [...g.values()].map(r => {
+    const pv = (providers || []).find(p => provClave(p.name) === provClave(r.proveedor));
+    return { ...r, telefono: pv ? [].concat(pv.phones || []).filter(Boolean)[0] || "" : "", contacto: pv?.contactName || "" };
+  }).sort((a, b) => b.compras - a.compras || String(b.ultimaAt).localeCompare(String(a.ultimaAt))).slice(0, 5);
+};
+const Lps = (v) => `L ${Number(v).toLocaleString("es-HN", { maximumFractionDigits: v < 100 ? 2 : 0 })}`;
+/** Una línea corta: "Lazarus & Lazarus (3 compras, L 2,244 el 18/12) · también DISMACO". */
+export const dondeTexto = (lista = []) => !lista.length ? "" : `${lista[0].proveedor} (${lista[0].compras ? `${lista[0].compras} ${lista[0].compras === 1 ? "compra" : "compras"}` : "cotizó"}${lista[0].puUltimo ? `, ${Lps(lista[0].puUltimo)}${lista[0].unidad ? `/${lista[0].unidad}` : ""} el ${String(lista[0].ultimaAt).slice(8, 10)}/${String(lista[0].ultimaAt).slice(5, 7)}` : ""})${lista.length > 1 ? ` · también ${lista.slice(1, 3).map(r => r.proveedor).join(", ")}` : ""}`;
+
+/** La guía de compras de Lucía: cada material que hemos comprado o cotizado y con quién, del más comprado al menos. */
+export const guiaCompras = (saber = [], providers = []) => {
+  const grupos = [];
+  saber.forEach(e => { const g = grupos.find(x => mismoParaComprar(x.material, e.material)); if (g) g.n++; else grupos.push({ material: e.material, n: 1 }); });
+  return grupos.map(g => ({ material: g.material, veces: g.n, proveedores: dondeCotizar(g.material, saber, providers).slice(0, 3) }))
+    .filter(g => g.proveedores.length).sort((a, b) => b.veces - a.veces);
 };

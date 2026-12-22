@@ -8,7 +8,7 @@
 // transición `aprobar_coord` / `rechazar` de GeoSupply).
 // Pruebas: tests/lucia.test.mjs
 
-import { mismoMaterial, palabras } from "./oficina-calc.js";
+import { mismoMaterial, palabras, saberCompras, dondeCotizar } from "./oficina-calc.js";
 import { aplicarAccionLinea, estadoCabecera, LINEA_TERMINAL } from "./geosupply-calc.js";
 
 const n = (v) => Number(v) || 0;
@@ -56,86 +56,101 @@ const enAlmacen = (desc, items = []) => (items || []).filter(i => i && !i.elimin
  *  porque [frases], confianza "alta"|"media"|"baja", motivo (lo que verá el ingeniero si se devuelve), estimado}
  * `decisiones` = of-decisiones (lo que Gerson ya aprobó o descartó de Lucía): no repite lo que le dijo que no.
  */
-export const propuestasLucia = ({ solicitudes = [], cotizaciones = [], items = [], decisiones = [] } = {}, hoy) => {
+export const propuestasLucia = ({ solicitudes = [], cotizaciones = [], items = [], decisiones = [], purchases = [], providers = [] } = {}, hoy) => {
   const vivas = solicitudes.filter(VIVA);
   const hist = historialCoordinador(solicitudes);
+  const saber = saberCompras({ cotizaciones, purchases });
   const descartes = (decisiones || []).filter(d => (d.agente === "lucia" || d.agente === "recepcion") && d.decision === "descartada");
   const porLinea = [];
+  const envio = (x) => x.fechaEnvio || x.createdAt;
   vivas.forEach(s => (s.lineas || []).filter(l => l.estado === "pendiente_coord").forEach(l => {
-    const r = { s, l, porque: [], puntos: 0, accion: "aprobar", motivo: "", estimado: 0 };
-    const yo = (t) => r.porque.push(t);
-    // 1) ¿Ya está pedido? Otra solicitud viva del MISMO proyecto con ese material todavía en camino.
-    const otro = vivas.find(o => o.id !== s.id && o.projectCode === s.projectCode && (o.lineas || []).some(x => !LINEA_TERMINAL.includes(x.estado) && mismoMaterial(x.descripcion, l.descripcion)) && String(o.fechaEnvio || o.createdAt) <= String(s.fechaEnvio || s.createdAt));
-    if (otro) {
-      const x = otro.lineas.find(y => !LINEA_TERMINAL.includes(y.estado) && mismoMaterial(y.descripcion, l.descripcion));
+    // Cada razón es {k, ...}: después se juntan por tipo y salen 2-3 frases cortas por propuesta.
+    const r = { s, l, rz: [], puntos: 0, accion: "aprobar", motivo: "", estimado: 0 };
+    // 1) ¿Repetido? Solo si es la MISMA cantidad y llegó con pocos días de diferencia (22-dic, Gerson:
+    //    "pueden ser 2 solicitudes distintas"). Si no, es un adicional y solo se menciona.
+    const otro = vivas.find(o => o.id !== s.id && o.projectCode === s.projectCode && String(envio(o)) <= String(envio(s)) && (o.lineas || []).some(x => !LINEA_TERMINAL.includes(x.estado) && mismoMaterial(x.descripcion, l.descripcion)));
+    const x = otro && otro.lineas.find(y => !LINEA_TERMINAL.includes(y.estado) && mismoMaterial(y.descripcion, l.descripcion));
+    const repetido = x && n(x.cantidad) === n(l.cantidad) && Math.abs(dias(envio(otro), envio(s))) <= 3;
+    if (repetido) {
       r.accion = "devolver"; r.puntos += 3;
-      r.motivo = `Ya está pedido en la ${otro.folio} (${cant(x)} de ${x.descripcion}). Para no comprarlo dos veces, si hace falta más, sumalo allá.`;
-      yo(`Esto ya lo pidieron en la ${otro.folio} (${cant(x)}) y sigue en camino. Si lo aprobamos, se compraría doble.`);
-    }
+      r.motivo = `Parece repetido: la ${otro.folio} ya trae ${cant(x)} de esto. Si de verdad es otro pedido, mandalo de nuevo diciendo para qué es.`;
+      r.rz.push({ k: "repetido", t: `Misma cantidad que la ${otro.folio}, ${dias(envio(otro), envio(s)) === 0 ? "el mismo día" : `${Math.abs(dias(envio(otro), envio(s)))} días antes`}: parece repetido.` });
+    } else if (x) r.rz.push({ k: "adicional", folio: otro.folio });
     // 2) Lo que vos ya decidiste antes con ese material en ese proyecto.
     const previo = hist.find(h => h.proyecto === s.projectCode && h.solId !== s.id && mismoMaterial(h.descripcion, l.descripcion));
     const delProyecto = hist.filter(h => h.proyecto === s.projectCode);
-    if (!otro && previo) {
-      if (previo.accion === "aprobada") { r.puntos += 2; yo(`Ya le aprobaste ${previo.descripcion} a este proyecto en la ${previo.folio} el ${fc(previo.at)}.`); }
-      else { r.puntos -= 1; yo(`La última vez que lo pidieron (${previo.folio}, ${fc(previo.at)}) lo rechazaste: "${previo.nota.split("·").pop().trim()}". Fijate si cambió algo.`); }
+    if (!repetido && previo) {
+      if (previo.accion === "aprobada") { r.puntos += 2; r.rz.push({ k: "previo", folio: previo.folio }); }
+      else { r.puntos -= 1; r.rz.push({ k: "rechazado", t: `La última vez lo rechazaste (${previo.folio}).` }); }
     }
-    // 3) Presupuesto: sin receta, fuera de la receta o pasando el saldo.
+    // 3) Presupuesto.
     const just = String(l.justificacion || "").trim();
     const precio = ultimoPrecio(l.descripcion, l.unidad, cotizaciones);
-    if (precio) { r.estimado = precio.pu * n(l.cantidad); }
+    if (precio) r.estimado = precio.pu * n(l.cantidad);
     const barato = precio ? r.estimado < BARATO : null;
     if (l.sinReceta) {
       const sinRec = delProyecto.filter(h => h.sinReceta), apr = sinRec.filter(h => h.accion === "aprobada").length;
-      if (sinRec.length >= 3 && apr / sinRec.length >= .8) { r.puntos += 1; yo(`${s.projectCode} no tiene receta en GeoCost; de sus ${sinRec.length} pedidos sin receta aprobaste ${apr}.`); }
-      else yo(`${s.projectCode} no tiene receta en GeoCost, así que no hay contra qué compararlo.`);
+      if (sinRec.length >= 3 && apr / sinRec.length >= .8) { r.puntos += 1; r.rz.push({ k: "sinReceta", t: `Sin receta, pero le aprobás casi todo (${apr} de ${sinRec.length}).` }); }
+      else r.rz.push({ k: "sinReceta", t: `${s.projectCode} no tiene receta: no hay contra qué comparar.` });
     } else if (l.fueraPresupuesto) {
-      if (just) { r.puntos += 1; yo(`No está en la receta, pero lo justificó: "${just}".`); }
-      else if (barato) { yo(`No está en la receta y no lo justificó, pero es poco (≈ ${L(r.estimado)}): no vale la pena frenar la obra por eso.`); }
-      else if (!otro) {
+      if (just) { r.puntos += 1; r.rz.push({ k: "just", t: `Fuera de receta, justificado: "${just.slice(0, 90)}".` }); }
+      else if (barato) r.rz.push({ k: "barato", t: `Fuera de receta sin justificar, pero es poco.` });
+      else if (!repetido) {
         r.accion = "devolver"; r.puntos += 1;
         r.motivo = `No está en la receta del proyecto y no viene justificado. Mandalo de nuevo diciendo para qué es y por qué no estaba previsto.`;
-        yo(`No está en la receta y no dijo para qué es${precio ? ` (≈ ${L(r.estimado)})` : ""}. Antes de gastar en algo no previsto, que lo justifique.`);
+        r.rz.push({ k: "fuera", t: `No está en la receta y no dijo para qué es.` });
       }
     }
-    if (l.excedeSaldo) {
-      if (just) yo(`Pasa el saldo de su partida; la justificación: "${just}".`);
-      else if (!otro && r.accion === "aprobar" && !barato) { r.puntos -= 1; yo(`Pasa lo que queda en el saldo de su partida y no lo justificó. Te lo dejo a vos: puede ser que la receta se quedó corta.`); }
-      else yo(`Pasa el saldo de su partida${barato ? `, pero es poco (≈ ${L(r.estimado)})` : ""}.`);
-    }
-    // 4) Precio, almacén y fecha de la obra: contexto que ayuda a decidir.
-    if (precio) yo(`Último precio: ${L(precio.pu)} por ${l.unidad || "unidad"} con ${precio.proveedor} (${fc(precio.at)}) → ≈ ${L(r.estimado)} en total.`);
+    if (l.excedeSaldo && !just && !repetido && r.accion === "aprobar" && !barato) { r.puntos -= 1; r.rz.push({ k: "saldo", t: `Pasa el saldo de su partida sin justificar.` }); }
+    // 4) Dónde se compra (lo que más le interesa a Compras) y contexto.
+    const donde = dondeCotizar(l.descripcion, saber, providers);
+    if (donde.length) r.donde = donde[0];
     const hay = enAlmacen(l.descripcion, items);
-    if (hay.length && r.accion === "aprobar") yo(`En el Almacén Central hay ${hay[0].nombre}${hay[0].cantidad ? ` (${hay[0].cantidad} ${hay[0].unidad || ""})`.trimEnd() : ""}: al aprobarlo pasa a Óscar y puede salir de ahí sin comprar.`);
+    if (hay.length && r.accion === "aprobar") r.rz.push({ k: "almacen", t: `Hay en el Almacén Central: puede salir de ahí.` });
     if (s.fechaRequeridaObra) {
       const f = dias(hoy, s.fechaRequeridaObra);
-      if (f < 0) { yo(`La obra lo necesitaba el ${fc(s.fechaRequeridaObra)}: ya va ${-f} ${f === -1 ? "día" : "días"} tarde.`); if (r.accion === "aprobar") r.puntos += 1; }
-      else if (f <= 3) yo(`La obra lo necesita el ${fc(s.fechaRequeridaObra)} (${f === 0 ? "hoy" : `en ${f} ${f === 1 ? "día" : "días"}`}).`);
+      if (f < 0) { r.rz.push({ k: "fecha", t: `La obra ya va ${-f} ${f === -1 ? "día" : "días"} tarde.` }); if (r.accion === "aprobar") r.puntos += 1; }
+      else if (f <= 3) r.rz.push({ k: "fecha", t: `La obra lo necesita ${f === 0 ? "hoy" : `en ${f} ${f === 1 ? "día" : "días"}`}.` });
     }
-    if (s.urgente && s.justificacionUrgencia) yo(`Viene urgente: "${s.justificacionUrgencia}".`);
+    if (s.urgente) r.rz.push({ k: "urgente", t: `Viene urgente.` });
     // 5) Lo que ya me dijiste que no.
     const yaNo = descartes.find(d => d.proyecto === s.projectCode && d.accion === r.accion && mismoMaterial(d.material, l.descripcion));
-    if (yaNo) { r.yaNo = yaNo; r.puntos -= 2; r.porque.unshift(`La otra vez me dijiste que no a ${r.accion === "aprobar" ? "aprobar" : "devolver"} esto${yaNo.motivo ? ` ("${yaNo.motivo}")` : ""}. Te lo pongo igual, pero no estoy segura.`); }
+    if (yaNo) { r.yaNo = yaNo; r.puntos -= 2; }
     porLinea.push(r);
   }));
-  // Agrupar por solicitud + acción.
   const grupos = new Map();
   porLinea.forEach(r => { const k = `${r.s.id}|${r.accion}`; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(r); });
   const props = [...grupos.values()].map(rs => {
     const { s, accion } = rs[0];
     const pts = Math.min(...rs.map(r => r.puntos));
     const confianza = rs.some(r => r.yaNo) ? "baja" : pts >= 2 ? "alta" : pts >= 0 ? "media" : "baja";
-    const espera = dias(s.fechaEnvio || s.createdAt, hoy);
+    const todos = rs.length > 1 ? (k) => rs.every(r => r.rz.some(z => z.k === k)) : () => true;
+    const de = (k) => rs.flatMap(r => r.rz.filter(z => z.k === k));
     const porque = [];
-    rs.forEach(r => r.porque.forEach(t => { if (!porque.includes(t)) porque.push(t); }));
+    const yaNo = rs.find(r => r.yaNo)?.yaNo;
+    if (yaNo) porque.push(`Ya me dijiste que no a algo parecido${yaNo.motivo ? ` ("${yaNo.motivo}")` : ""}.`);
+    ["repetido", "rechazado", "fuera", "saldo"].forEach(k => de(k).slice(0, 1).forEach(z => porque.push(z.t)));
+    const prev = [...new Set(de("previo").map(z => z.folio))];
+    if (prev.length) porque.push(`Ya le aprobaste ${todos("previo") ? (rs.length > 1 ? "todo esto" : "esto") : "parte de esto"} antes (${prev.map(f => f.replace(/^SUP-\d{4}-/, "")).join(", ")}).`);
+    ["sinReceta", "just", "barato", "almacen", "fecha", "urgente"].forEach(k => de(k).slice(0, 1).forEach(z => porque.push(z.t)));
+    const adic = [...new Set(de("adicional").map(z => z.folio))];
+    if (adic.length && accion === "aprobar") porque.push(`También está en la ${adic.join(", ")}, con otra cantidad: parece adicional.`);
+    // Dónde comprarlo, en una sola frase.
+    const provs = new Map();
+    rs.forEach(r => { if (r.donde) provs.set(r.donde.proveedor, (provs.get(r.donde.proveedor) || 0) + 1); });
     const estimado = rs.reduce((a, r) => a + r.estimado, 0);
-    const conPrecio = rs.filter(r => r.estimado > 0).length;
+    if (provs.size) {
+      const lista = [...provs.entries()].sort((a, b) => b[1] - a[1]);
+      const sinProv = rs.filter(r => !r.donde).length;
+      porque.push(`Se compra con ${lista.slice(0, 2).map(([p, c]) => rs.length > 1 && lista.length > 1 ? `${p} (${c})` : p).join(" y ")}${sinProv ? `; ${sinProv} sin proveedor conocido` : ""}.`);
+    } else if (accion === "aprobar") porque.push(`Nunca lo hemos comprado: habría que buscar proveedor.`);
     return {
       id: `luc-${s.id}-${accion}-${rs.map(r => r.l.id).sort().join(".")}`,
-      solId: s.id, folio: s.folio, proyecto: s.projectCode, residente: s.residente, accion, confianza, espera,
-      lineas: rs.map(r => ({ id: r.l.id, descripcion: r.l.descripcion, cantidad: r.l.cantidad, unidad: r.l.unidad, motivo: r.motivo })),
-      porque, estimado, conPrecio,
-      motivo: accion === "devolver" ? (rs.length === 1 ? rs[0].motivo : [...new Set(rs.map(r => r.motivo))].join(" ")) : "",
-      titulo: accion === "aprobar" ? `Aprobar ${rs.length === 1 ? rs[0].l.descripcion : `${rs.length} ítems`} → pasa a Almacén` : `Devolverle ${rs.length === 1 ? rs[0].l.descripcion : `${rs.length} ítems`} a ${nombreCorto(s.residente)}`,
+      solId: s.id, folio: s.folio, proyecto: s.projectCode, residente: s.residente, accion, confianza, espera: dias(envio(s), hoy),
+      lineas: rs.map(r => ({ id: r.l.id, descripcion: r.l.descripcion, cantidad: r.l.cantidad, unidad: r.l.unidad, motivo: r.motivo, donde: r.donde ? { proveedor: r.donde.proveedor, pu: r.donde.puUltimo, unidad: r.donde.unidad } : null })),
+      porque: porque.slice(0, 4), estimado, conPrecio: rs.filter(r => r.estimado > 0).length,
+      motivo: accion === "devolver" ? [...new Set(rs.map(r => r.motivo))].join(" ") : "",
+      titulo: accion === "aprobar" ? `Aprobar ${rs.length === 1 ? rs[0].l.descripcion : `${rs.length} ítems`}` : `Devolver ${rs.length === 1 ? rs[0].l.descripcion : `${rs.length} ítems`} a ${nombreCorto(s.residente)}`,
     };
   });
   const orden = { alta: 0, media: 1, baja: 2 };
