@@ -399,3 +399,29 @@ export const responderAgente = (a, pregunta) => {
   if (enc.length) return { texto: `Encontré ${enc.length}:\n${lista(enc)}` };
   return { texto: pal.length ? `No tengo nada sobre "${pregunta.trim()}". Preguntame "resumen" o "lo más urgente".` : `Preguntame "resumen", "lo más urgente" o el nombre de un proyecto.` };
 };
+
+// ── Hablarle a todo el equipo a la vez: cada agente contesta lo suyo, solo los que tienen algo que decir ──
+export const responderTodos = (agentes = [], pregunta) => {
+  const q = norm(pregunta).trim();
+  const vivos = (agentes || []).filter(a => a && !a.sinPuesto && a.estado !== "proximamente");
+  const quien = (a) => ({ id: a.id, persona: a.persona || a.nombre, nombre: a.nombre });
+  if (!q) return { texto: "", partes: [] };
+  const rojosDe = (a) => (a.hallazgos || []).filter(h => h.nivel === "rojo");
+  if (/^(hola|buen|que tal|hey|saludos|como estan|equipo)/.test(q) || /(resumen|como vamos|como esta|estado|reporte)/.test(q)) {
+    const conAlgo = vivos.filter(a => (a.hallazgos || []).length).sort((x, y) => rojosDe(y).length - rojosDe(x).length || y.hallazgos.length - x.hallazgos.length);
+    const alDia = vivos.filter(a => !(a.hallazgos || []).length).map(a => a.persona || a.nombre);
+    return { texto: `${/^(hola|buen|que tal|hey|saludos)/.test(q) ? "¡Hola! " : ""}${conAlgo.length} ${conAlgo.length === 1 ? "tiene" : "tienen"} algo para vos${alDia.length ? `; ${alDia.join(", ")} ${alDia.length === 1 ? "está" : "están"} al día` : ""}.`,
+      partes: conAlgo.map(a => { const r = rojosDe(a).length, n = a.hallazgos.length; return { ...quien(a), texto: `${n} ${n === 1 ? "cosa" : "cosas"}${r ? `, ${r} urgente${r === 1 ? "" : "s"}` : ""}. ${a.hallazgos[0].titulo}${n > 1 ? "…" : ""}` }; }) };
+  }
+  if (/(urgent|rojo|importante|prioridad|necesita|primero)/.test(q)) {
+    const con = vivos.filter(a => rojosDe(a).length).sort((x, y) => rojosDe(y).length - rojosDe(x).length);
+    return { texto: con.length ? `${con.length} ${con.length === 1 ? "tiene" : "tienen"} algo urgente:` : "Nadie tiene nada urgente ahorita.",
+      partes: con.map(a => ({ ...quien(a), texto: lista(rojosDe(a), 2) })) };
+  }
+  if (/(gracias|ok|listo|perfecto|dale)/.test(q)) return { texto: "Con gusto. Seguimos pendientes.", partes: [] };
+  if (/(quien|quienes|que hacen|ayuda|equipo)/.test(q)) return { texto: `Somos ${vivos.length} trabajando. Preguntanos "resumen", "lo urgente" o el nombre de un proyecto, proveedor, placa o persona y cada quien te dice lo suyo.`, partes: [] };
+  const pal = q.split(/[^a-z0-9#\-]+/).filter(w => w.length >= 3 && !["que","los","las","del","con","hay","tiene","tienen","sobre","para","por","como","esta","de","algo","alguien","todos","saben"].includes(w));
+  if (!pal.length) return { texto: `Preguntanos "resumen", "lo urgente" o el nombre de un proyecto.`, partes: [] };
+  const partes = vivos.map(a => { const enc = (a.hallazgos || []).filter(h => pal.every(w => norm(`${h.titulo} ${h.detalle} ${h.folio}`).includes(w))); return enc.length ? { ...quien(a), texto: lista(enc, 3), n: enc.length } : null; }).filter(Boolean).sort((x, y) => y.n - x.n);
+  return { texto: partes.length ? `${partes.length} ${partes.length === 1 ? "sabe" : "saben"} algo de "${pregunta.trim()}":` : `Nadie tiene nada sobre "${pregunta.trim()}".`, partes };
+};

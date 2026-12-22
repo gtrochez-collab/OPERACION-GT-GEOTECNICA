@@ -114,3 +114,20 @@ test("oficina: el chat entiende saludos, urgencias y búsquedas", () => {
   assert.equal(responderAgente(a, "abrí el módulo").abrir, "geosupply");
   assert.match(responderAgente(a, "presa").texto, /No tengo nada/);
 });
+
+import { responderTodos } from "../src/oficina-calc.js";
+test("oficina: hablarle a todos junta lo de cada agente", () => {
+  const ags = [
+    { id: "recepcion", persona: "Lucía", nombre: "Recepción", estado: "te_necesita", hallazgos: [{ nivel: "rojo", titulo: "SUP-0064 · TORRE ADOBE", detalle: "hace 21 días", folio: "" }] },
+    { id: "flota", persona: "Diego", nombre: "Flota", estado: "atento", hallazgos: [{ nivel: "ambar", titulo: "HAS6969 · Toyota", detalle: "servicio pronto · TORRE ADOBE", folio: "" }] },
+    { id: "envios", persona: "Julia", nombre: "Envíos", estado: "al_dia", hallazgos: [] },
+    { id: "asistencia", persona: "Elena", nombre: "Asistencia", estado: "proximamente", hallazgos: [] },
+    { id: "inventario", nombre: "Inventario", sinPuesto: true, estado: "al_dia", hallazgos: [{ nivel: "info", titulo: "TORRE ADOBE", detalle: "", folio: "" }] }];
+  const r = responderTodos(ags, "Hola equipo");
+  assert.equal(r.partes.length, 2); assert.equal(r.partes[0].persona, "Lucía"); assert.match(r.texto, /Julia está al día/);
+  const u = responderTodos(ags, "¿qué es lo más urgente?");
+  assert.deepEqual(u.partes.map(p => p.persona), ["Lucía"]);
+  const b = responderTodos(ags, "torre adobe");
+  assert.deepEqual(b.partes.map(p => p.persona).sort(), ["Diego", "Lucía"]);
+  assert.match(responderTodos(ags, "presa").texto, /Nadie/);
+});

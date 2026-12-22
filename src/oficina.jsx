@@ -9,7 +9,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { store } from "./supabase.js";
 import { GT_CSS } from "./gt-ui.js";
 import { hoyISO } from "./fechas.js";
-import { correrAgentes, keysOficina, flotaPatio, inventarioOficina, responderAgente } from "./oficina-calc.js";
+import { correrAgentes, keysOficina, flotaPatio, inventarioOficina, responderAgente, responderTodos } from "./oficina-calc.js";
 
 // ── Proyección isométrica ──────────────────────────────────────────────
 const TW = 64, TH = 32, ZH = 34;
@@ -343,17 +343,12 @@ const TODO = limites({ x: 0, y: 0, w: ANCHO, h: LARGO }, .4);
 const COLOR_NIVEL = { rojo: "#FF3B30", ambar: "#FF9F0A", info: "#8E8E93" };
 const NOMBRE_MODULO = { geosupply: "GeoSupply", "compras-operaciones": "GeoShopping", rrhh: "GeoTeam", logistica: "GeoLogistics", maquinas: "GeoMachinery", geoinventory: "GeoInventory" };
 
-function Panel({ sel, agentes, onCerrar, onAbrir, onElegir, chica, chats, setChats }) {
-  const [verTodos, setVerTodos] = useState(false);
-  const [vista, setVista] = useState("hallazgos");
-  const [texto, setTexto] = useState("");
-  const finRef = useRef(null);
-  // Dictado: el navegador escucha y escribe (Chrome, Edge y Safari, también en el celular).
+// Dictado: el navegador escucha y escribe (Chrome, Edge y Safari, también en el celular); al terminar manda solo.
+function useDictado(setTexto, alTerminar, reinicio) {
   const Reconocedor = typeof window !== "undefined" ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
   const [oyendo, setOyendo] = useState(false);
   const recRef = useRef(null);
-  const mandarRef = useRef(null);
-  useEffect(() => () => { try { recRef.current?.abort(); } catch { /* nada */ } }, [sel]);
+  useEffect(() => () => { try { recRef.current?.abort(); } catch { /* nada */ } }, [reinicio]);
   const dictar = () => {
     if (oyendo) { try { recRef.current?.stop(); } catch { /* nada */ } return; }
     if (!Reconocedor) return;
@@ -365,11 +360,72 @@ function Panel({ sel, agentes, onCerrar, onAbrir, onElegir, chica, chats, setCha
       for (let i = ev.resultIndex; i < ev.results.length; i++) { const t = ev.results[i][0].transcript; if (ev.results[i].isFinal) final += t; else parcial += t; }
       setTexto((final + parcial).trim());
     };
-    r.onend = () => { setOyendo(false); recRef.current = null; if (final.trim()) mandarRef.current?.(final.trim()); };
+    r.onend = () => { setOyendo(false); recRef.current = null; if (final.trim()) alTerminar(final.trim()); };
     r.onerror = () => { setOyendo(false); recRef.current = null; };
     recRef.current = r; setOyendo(true); setTexto("");
     try { r.start(); } catch { setOyendo(false); }
   };
+  return { Reconocedor, oyendo, dictar };
+}
+
+const Microfono = ({ oyendo, onClick }) => <button type="button" onClick={onClick} className={`ofv-btn${oyendo ? " ofv-oyendo" : ""}`} aria-label={oyendo ? "Dejar de escuchar" : "Hablar"} title={oyendo ? "Te estoy escuchando… tocá para terminar" : "Tocá y hablá"} style={{ width: 40, height: 40, padding: 0, flexShrink: 0, background: oyendo ? "#FF3B30" : "#fff", color: oyendo ? "#fff" : "#1D1D1F" }}>
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+</button>;
+
+// Hablarle a todo el equipo sin entrar a nadie: barra abajo y las respuestas encima.
+function ChatEquipo({ agentes, chica, onElegir, ancho }) {
+  const [texto, setTexto] = useState("");
+  const [msgs, setMsgs] = useState([]);
+  const [abierto, setAbierto] = useState(false);
+  const finRef = useRef(null), mandarRef = useRef(null);
+  const { Reconocedor, oyendo, dictar } = useDictado(setTexto, (t) => mandarRef.current?.(t), null);
+  useEffect(() => { finRef.current?.scrollIntoView({ block: "end" }); }, [msgs, abierto]);
+  const mandar = (q) => {
+    const pregunta = (q ?? texto).trim(); if (!pregunta) return;
+    setMsgs(m => [...m, { de: "yo", texto: pregunta }, { de: "equipo", ...responderTodos(agentes, pregunta) }]);
+    setTexto(""); setAbierto(true);
+  };
+  mandarRef.current = mandar;
+  const color = (id) => agentes.find(a => a.id === id)?.color || "#8E8E93";
+  return <div style={{ position: "absolute", zIndex: 4, ...(chica ? { left: 8, right: 8, bottom: 104 } : { right: 16, bottom: ancho >= 1290 ? 16 : 108, width: 410 }), display: "flex", flexDirection: "column", gap: 8 }}>
+    {abierto && msgs.length > 0 && <div className="ofv-vidrio ofv-panel" style={{ borderRadius: 24, maxHeight: chica ? "42vh" : "56vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+      <div style={{ display: "flex", alignItems: "center", padding: "12px 14px 8px 16px" }}>
+        <div style={{ flex: 1, font: "700 13.5px/1.2 var(--sans)", color: "#1D1D1F" }}>Todo el equipo</div>
+        <button className="ofv-btn" onClick={() => setMsgs([])} style={{ padding: "6px 10px", fontSize: 12, marginRight: 6 }}>Limpiar</button>
+        <button className="ofv-btn" aria-label="Esconder" onClick={() => setAbierto(false)} style={{ width: 30, height: 30, padding: 0 }}>×</button>
+      </div>
+      <div style={{ overflowY: "auto", padding: "4px 14px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
+        {msgs.map((m, i) => m.de === "yo"
+          ? <div key={i} className="ofv-chat-burbuja" style={{ alignSelf: "flex-end", maxWidth: "86%", background: "#E8762D", color: "#fff", borderRadius: "18px 18px 6px 18px", padding: "8px 13px", font: "500 13.5px/1.4 var(--sans)" }}>{m.texto}</div>
+          : <div key={i} style={{ display: "flex", flexDirection: "column", gap: 6, alignSelf: "flex-start", maxWidth: "94%" }}>
+            {m.texto && <div className="ofv-chat-burbuja" style={{ background: "rgba(0,0,0,.05)", borderRadius: "18px 18px 18px 6px", padding: "8px 13px", font: "600 13.5px/1.4 var(--sans)", color: "#1D1D1F" }}>{m.texto}</div>}
+            {m.partes.map(p => <div key={p.id} onClick={() => onElegir(p.id)} title={`Abrir a ${p.persona}`} style={{ display: "flex", gap: 9, cursor: "pointer", background: "rgba(255,255,255,.7)", border: "1px solid rgba(0,0,0,.06)", borderRadius: 16, padding: "8px 11px" }}>
+              <div style={{ width: 28, height: 28, borderRadius: 99, background: color(p.id), color: "#fff", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", font: "700 10.5px/1 var(--sans)" }}>{p.persona.slice(0, 2).toUpperCase()}</div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ font: "700 12.5px/1.3 var(--sans)", color: "#1D1D1F" }}>{p.persona} <span style={{ fontWeight: 500, color: "#86868B" }}>· {p.nombre}</span></div>
+                <div className="ofv-chat-burbuja" style={{ font: "500 12.5px/1.4 var(--sans)", color: "#3A3A3C" }}>{p.texto}</div>
+              </div>
+            </div>)}
+          </div>)}
+        <div ref={finRef} />
+      </div>
+    </div>}
+    <form className="ofv-vidrio" onSubmit={(e) => { e.preventDefault(); mandar(); }} style={{ display: "flex", gap: 7, alignItems: "center", padding: 6, borderRadius: 999 }}>
+      {Reconocedor && <Microfono oyendo={oyendo} onClick={dictar} />}
+      <input value={texto} onChange={(e) => setTexto(e.target.value)} onFocus={() => msgs.length && setAbierto(true)} placeholder={oyendo ? "Te escuchamos…" : "Hablale a todo el equipo…"} style={{ flex: 1, minWidth: 0, border: "none", background: "transparent", padding: "8px 6px", font: "500 14px/1.2 var(--sans)", outline: "none", fontFamily: "inherit", color: "#1D1D1F" }} />
+      {!texto && !chica && <button type="button" className="ofv-btn" onClick={() => mandar("¿Qué es lo más urgente?")} style={{ padding: "8px 11px", fontSize: 12, whiteSpace: "nowrap", boxShadow: "none", background: "rgba(0,0,0,.05)" }}>Lo urgente</button>}
+      <button type="submit" className="ofv-btn" aria-label="Enviar" style={{ width: 40, height: 40, padding: 0, flexShrink: 0, background: "#E8762D", color: "#fff", fontSize: 16 }}>↑</button>
+    </form>
+  </div>;
+}
+
+function Panel({ sel, agentes, onCerrar, onAbrir, onElegir, chica, chats, setChats }) {
+  const [verTodos, setVerTodos] = useState(false);
+  const [vista, setVista] = useState("hallazgos");
+  const [texto, setTexto] = useState("");
+  const finRef = useRef(null);
+  const { Reconocedor, oyendo, dictar } = useDictado(setTexto, (t) => mandarRef.current?.(t), sel);
+  const mandarRef = useRef(null);
   useEffect(() => { setVerTodos(false); setVista("hallazgos"); setTexto(""); }, [sel]);
   useEffect(() => { finRef.current?.scrollIntoView({ block: "end" }); }, [chats, vista, sel]);
   if (!sel) return null;
@@ -413,9 +469,7 @@ function Panel({ sel, agentes, onCerrar, onAbrir, onElegir, chica, chats, setCha
         {["Lo más urgente", "Resumen", "Lo más viejo", "Abrí el módulo"].map(t => <button key={t} className="ofv-btn" onClick={() => mandar(t)} style={{ padding: "7px 11px", fontSize: 12 }}>{t}</button>)}
       </div>}
       <form onSubmit={(e) => { e.preventDefault(); mandar(); }} style={{ display: "flex", gap: 8, padding: "6px 14px 14px" }}>
-        {Reconocedor && <button type="button" onClick={dictar} className={`ofv-btn${oyendo ? " ofv-oyendo" : ""}`} aria-label={oyendo ? "Dejar de escuchar" : "Hablar"} title={oyendo ? "Te estoy escuchando… tocá para terminar" : "Tocá y hablá"} style={{ width: 40, height: 40, padding: 0, flexShrink: 0, background: oyendo ? "#FF3B30" : "#fff", color: oyendo ? "#fff" : "#1D1D1F" }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
-        </button>}
+        {Reconocedor && <Microfono oyendo={oyendo} onClick={dictar} />}
         <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={oyendo ? "Te escucho…" : Reconocedor ? `Tocá el micrófono o escribile a ${a.persona || "tu agente"}…` : `Escribile a ${a.persona || "tu agente"}…`} style={{ flex: 1, minWidth: 0, border: "1px solid rgba(0,0,0,.1)", borderRadius: 999, padding: "10px 14px", font: "500 14px/1.2 var(--sans)", background: "#fff", outline: "none", fontFamily: "inherit" }} />
         <button type="submit" className="ofv-btn" aria-label="Enviar" style={{ width: 40, height: 40, padding: 0, background: "#E8762D", color: "#fff", fontSize: 16 }}>↑</button>
       </form>
@@ -634,7 +688,7 @@ export default function OficinaModule({ onBack, userName, onAbrirModulo }) {
     </div>
 
     {/* zonas rápidas + controles */}
-    <div style={{ position: "absolute", left: 14, bottom: 14, zIndex: 4, display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start", ...(chica && panel ? { display: "none" } : {}) }}>
+    <div style={{ position: "absolute", left: 14, bottom: 14, zIndex: 4, display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start", ...(chica && sel ? { display: "none" } : {}) }}>
       <div className="ofv-vidrio" style={{ display: "flex", flexWrap: "nowrap", overflowX: "auto", gap: 4, padding: 5, borderRadius: 999, maxWidth: "calc(100vw - 28px)", scrollbarWidth: "none" }}>
         <button className="ofv-btn" onClick={verTodo} style={{ padding: "9px 13px", whiteSpace: "nowrap", flexShrink: 0, background: !zonaSel ? "#1D1D1F" : undefined, color: !zonaSel ? "#fff" : undefined, boxShadow: "none" }}>Todo el piso</button>
         {ZONAS.filter(z => !z.deco).map(z => <button key={z.id} className="ofv-btn" onClick={() => { setSel(null); entrarZona(z.id); }} style={{ padding: "9px 13px", whiteSpace: "nowrap", flexShrink: 0, background: zonaSel === z.id ? "#1D1D1F" : "transparent", color: zonaSel === z.id ? "#fff" : undefined, boxShadow: "none" }}>{nombreCorto(z)}</button>)}
@@ -644,8 +698,9 @@ export default function OficinaModule({ onBack, userName, onAbrirModulo }) {
         <button className="ofv-btn" aria-label="Alejar" onClick={() => zoomEn(tam.w / 2, tam.h / 2, 1 / 1.3)} style={{ width: 38, height: 38, padding: 0, fontSize: 18 }}>−</button>
       </div>
     </div>
-    {pista && agentes && <div className="ofv-vidrio" style={{ position: "absolute", left: "50%", bottom: chica ? 120 : 24, transform: "translateX(-50%)", zIndex: 4, padding: "10px 16px", borderRadius: 999, font: "600 12.5px/1.2 var(--sans)", color: "#1D1D1F", pointerEvents: "none", whiteSpace: "nowrap" }}>Arrastrá para moverte · {chica ? "pellizcá" : "rueda"} para acercar · tocá un agente</div>}
+    {pista && agentes && <div className="ofv-vidrio" style={{ position: "absolute", left: "50%", bottom: chica ? 170 : 24, transform: "translateX(-50%)", zIndex: 4, padding: "10px 16px", borderRadius: 999, font: "600 12.5px/1.2 var(--sans)", color: "#1D1D1F", pointerEvents: "none", whiteSpace: "nowrap" }}>Arrastrá para moverte · {chica ? "pellizcá" : "rueda"} para acercar · tocá un agente</div>}
 
+    {agentes && !sel && <ChatEquipo agentes={agentes} chica={chica} ancho={tam.w} onElegir={elegirAgente} />}
     <Panel sel={sel} agentes={agentes || []} chica={chica} chats={chats} setChats={setChats} onCerrar={() => setSel(null)} onElegir={elegirAgente} onAbrir={(m) => onAbrirModulo?.(m)} />
   </div>;
 }
