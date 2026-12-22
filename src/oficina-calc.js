@@ -456,6 +456,7 @@ export const responderAgente = (a, pregunta) => {
   if (!q) return { texto: "" };
   if (/^(hola|buen|que tal|hey|saludos)/.test(q)) return { texto: hs.length ? `Hola, soy ${yo} (${a.nombre}). Tengo ${hs.length} ${hs.length === 1 ? "cosa" : "cosas"} para vos${rojos.length ? `, ${rojos.length} urgentes` : ""}. Preguntame "qué es lo más urgente", "resumen" o el nombre de un proyecto.` : `Hola, soy ${yo} (${a.nombre}). Hoy todo está en orden por acá.` };
   if (/(que haces|quien sos|quien eres|tu trabajo|de que te encargas|ayuda|que podes|que puedes)/.test(q)) return { texto: `Soy ${yo}. ${a.oficio}\nPodés preguntarme: "resumen", "lo más urgente", "lo más viejo", el nombre de un proyecto o proveedor, o "abrí el módulo".` };
+  if (a.manual) { const m = a.manual(pregunta); if (m) return m; }
   if (a.saber && /(donde|quien|proveedor|cotiz|vende|venden|compramos|compro|precio|cuanto cuesta|cuanto vale)/.test(q)) {
     const PARAR = new Set("donde quien quienes proveedor proveedores cotizo cotizamos cotizar cotiza se lo la los las le vende venden compramos compro comprar precio precios cuanto cuesta vale el de del un una me dame decime sabes hay que para por con a en y o es esta mejor barato".split(" "));
     const mat = q.split(/[^a-z0-9#/."-]+/).filter(w => w && !PARAR.has(w)).join(" ");

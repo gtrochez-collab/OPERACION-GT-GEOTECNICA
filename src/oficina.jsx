@@ -10,6 +10,7 @@ import { store } from "./supabase.js";
 import { GT_CSS } from "./gt-ui.js";
 import { hoyISO } from "./fechas.js";
 import { correrAgentes, keysOficina, flotaPatio, inventarioOficina, responderAgente, responderTodos, saberCompras, guiaCompras } from "./oficina-calc.js";
+import { responderManual } from "./lucia-sabe.js";
 import { propuestasLucia, ideasLucia, aplicarPropuestaEnSolicitud } from "./lucia.js";
 
 
@@ -410,7 +411,8 @@ const Microfono = ({ oyendo, onClick }) => <button type="button" onClick={onClic
 // Hablarle a todo el equipo sin entrar a nadie: barra abajo y las respuestas encima.
 function ChatEquipo({ agentes, chica, onElegir, ancho, enSala }) {
   const [texto, setTexto] = useState("");
-  const [msgs, setMsgs] = useState([]);
+  const [msgs, setMsgs] = useState(() => { try { return JSON.parse(sessionStorage.getItem("ofv-chat-equipo") || "[]"); } catch { return []; } });
+  useEffect(() => { try { sessionStorage.setItem("ofv-chat-equipo", JSON.stringify(msgs.slice(-40))); } catch { /* sin espacio */ } }, [msgs]);
   const [abierto, setAbierto] = useState(false);
   const finRef = useRef(null), mandarRef = useRef(null);
   const { Reconocedor, oyendo, dictar } = useDictado(setTexto, (t) => mandarRef.current?.(t), null);
@@ -678,7 +680,9 @@ function Panel({ sel, agentes, onCerrar, onAbrir, onElegir, chica, chats, setCha
 export default function OficinaModule({ onBack, userName, onAbrirModulo }) {
   const [agentes, setAgentes] = useState(null);
   const [flota, setFlota] = useState([]);
-  const [chats, setChats] = useState({});
+  // La conversación sobrevive a ir a otro módulo y volver (Gerson: "se pierde el chat").
+  const [chats, setChats] = useState(() => { try { return JSON.parse(sessionStorage.getItem("ofv-chats") || "{}"); } catch { return {}; } });
+  useEffect(() => { try { sessionStorage.setItem("ofv-chats", JSON.stringify(chats)); } catch { /* sin espacio */ } }, [chats]);
   const [cargando, setCargando] = useState(false);
   const [revisadoAt, setRevisadoAt] = useState(null);
   const [sel, setSel] = useState(null);
@@ -702,7 +706,7 @@ export default function OficinaModule({ onBack, userName, onAbrirModulo }) {
     const ags = correrAgentes(datos, hoy);
     try {
       const lu = ags.find(a => a.id === "lucia");
-      if (lu) { lu.saber = saberCompras(datos); lu.proveedores = datos.providers; lu.guia = guiaCompras(lu.saber, datos.providers); lu.propuestas = propuestasLucia(datos, hoy); lu.ideas = ideasLucia(datos, hoy); if (lu.propuestas.length && lu.estado === "al_dia") lu.estado = "atento"; }
+      if (lu) { lu.manual = (q) => responderManual(q, datos); lu.saber = saberCompras(datos); lu.proveedores = datos.providers; lu.guia = guiaCompras(lu.saber, datos.providers); lu.propuestas = propuestasLucia(datos, hoy); lu.ideas = ideasLucia(datos, hoy); if (lu.propuestas.length && lu.estado === "al_dia") lu.estado = "atento"; }
     } catch (e) { console.warn("[Oficina] Lucía", e); }
     setAgentes([...ags, inventarioOficina(datos.items)]); setFlota(flotaPatio(datos.vehiculos, hoy)); setRevisadoAt(new Date()); setCargando(false);
   }, []);
@@ -922,6 +926,6 @@ export default function OficinaModule({ onBack, userName, onAbrirModulo }) {
 
     {agentes && !sel && <ChatEquipo agentes={agentes} chica={chica} ancho={tam.w} onElegir={elegirAgente} />}
     {sel === "sala" && <PanelSala agentes={agentes || []} chica={chica} onCerrar={() => setSel(null)} onElegir={elegirAgente} />}
-    {sel !== "sala" && <Panel puedeAprobar={puedeAprobar} trabajando={trabajando} onAprobar={aprobarPropuesta} onDescartar={descartarPropuesta} sel={sel} agentes={agentes || []} chica={chica} chats={chats} setChats={setChats} onCerrar={() => setSel(null)} onElegir={elegirAgente} onAbrir={(m) => onAbrirModulo?.(m)} />}
+    {sel !== "sala" && <Panel puedeAprobar={puedeAprobar} trabajando={trabajando} onAprobar={aprobarPropuesta} onDescartar={descartarPropuesta} sel={sel} agentes={agentes || []} chica={chica} chats={chats} setChats={setChats} onCerrar={() => { setSel(null); setZonaSel(null); }} onElegir={elegirAgente} onAbrir={(m) => onAbrirModulo?.(m)} />}
   </div>;
 }

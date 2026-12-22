@@ -71,3 +71,20 @@ test("lucía: ideas — receta y cotizar junto", () => {
   assert.ok(I.some(i => /receta de P1/.test(i.titulo)));
   assert.ok(I.some(i => /Cotizar junto: Poliducto/.test(i.titulo)));
 });
+
+import { responderManual, dondeEsta } from "../src/lucia-sabe.js";
+test("lucía sabe cómo funciona el sistema y dónde está una solicitud", () => {
+  assert.match(responderManual("¿cómo funciona una compra?").texto, /Óscar.*Ana.*Christian.*Carolina/s);
+  assert.match(responderManual("qué hace finanzas").texto, /Christian/);
+  const sol = { id: "x", folio: "SUP-2026-0055", projectCode: "CAT", residente: "yurien.cardona", fechaEnvio: "2026-11-24T12:00:00Z", estado: "en_proceso",
+    lineas: [{ id: "a", descripcion: "Varilla #10", estado: "por_cotizar" }], audit: [{ lineaId: "a", at: "2026-11-25T12:00:00Z", a: "por_cotizar" }] };
+  const r = responderManual("¿dónde está la SUP-0055?", { solicitudes: [sol] }).texto;
+  assert.match(r, /SUP-2026-0055 · CAT/); assert.match(r, /Varilla #10: por cotizar desde el 25\/11 — la tiene Compras \(Ana\)/);
+  assert.equal(responderManual("quién vende cemento"), null, "eso lo contesta la guía");
+  assert.match(dondeEsta("99", [sol]).texto, /No encuentro/);
+});
+test("las preguntas de proveedor no se las come el manual", () => {
+  assert.equal(responderManual("¿dónde cotizo varilla #5?"), null);
+  assert.equal(responderManual("precio del alambre"), null);
+  assert.match(responderManual("¿quién hace qué en compras?").texto, /Neftalí/);
+});
