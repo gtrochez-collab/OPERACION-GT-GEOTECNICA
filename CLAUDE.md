@@ -82,6 +82,9 @@ la ficha (form solo en SV, salvo los de pago): `fechaNacimiento`, `sede`,
 cuenta}`, `descuentosConvenidos`; el dorso del carnet los muestra (Pago se
 oculta con hideSalary).
 
+## OFICINA VIRTUAL (22-dic-2026, Gerson: "una oficinita por departamento con el dibujo bonito; empecemos con Compras y las demás vacías")
+Módulo `oficina` (solo admin) → `src/oficina.jsx`: cuatro cuartos dibujados en SVG (Compras, Recursos Humanos, Logística, Operaciones; animaciones suaves que respetan reduced-motion). En **Compras** trabaja el "Agente de Compras": reglas PURAS de `src/oficina-calc.js` (`hallazgosCompras`, `resumenCompras`; `tests/oficina-calc.test.mjs`) sobre sp-solicitudes, sp-cotizaciones y cp-purchases leídas con getCloud: material pedido dos veces en el mismo proyecto (`mismoMaterial`: primera palabra y primera medida iguales), cotizaciones por aprobar, renglones de cotización que no nombran el material (caso "Presupuesto corto" de la CTZ-2026-0107), líneas 3+ días por cotizar o con la fecha de obra vencida, y borradores de GeoSupply sin aprobar en GeoShopping (2+ días). SOLO LEE: tocar un hallazgo abre su módulo. Las otras oficinas dicen "Próximamente". Siguiente paso (sin hacer): agente con IA en un servidor y bandeja de propuestas que una persona aprueba; antes, sacar las llaves y contraseñas del repo público.
+
 ## Comandos
 - `npm run dev` — dev server (puerto 5173). Usar preview_start con launch.json, no Bash.
 - `npm run build` — SIEMPRE compilar antes de commit (es la red de seguridad).

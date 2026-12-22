@@ -8,6 +8,7 @@ import GeoClockModule from "./GeoClockModule.jsx";
 import GeoCostModule from "./GeoCostModule.jsx";
 import TasksModule from "./TasksModule.jsx";
 import GeoSupplyModule from "./GeoSupplyModule.jsx";
+import OficinaModule from "./oficina.jsx";
 import GeoInventoryModule from "./GeoInventoryModule.jsx";
 import GeoFinanceModule from "./GeoFinanceModule.jsx";
 import { ROLES_FINANCE, pendientesFinance } from "./geofinance-calc.js";
@@ -165,6 +166,17 @@ const MODULES = [
     desc: "Picas, portapicas y herramienta de perforación.",
     accent: "#0F4C75",
     roles: ["admin", "tesoreria", "almacenista", "almacen_visor"],
+  },
+  {
+    // Oficina virtual (22-dic-2026, Gerson): una oficina dibujada por
+    // departamento; en Compras trabaja un agente que revisa GeoSupply y
+    // GeoShopping y avisa (solo lee). Las demás oficinas, vacías por ahora.
+    id: "oficina",
+    name: "Oficina virtual",
+    icon: "🏢",
+    desc: "Los agentes de cada departamento.",
+    accent: "#E8762D",
+    roles: ["admin"],
   },
   {
     // Mis tareas (18-sep-2026, pedido de Gerson): "una herramienta para que
@@ -547,6 +559,7 @@ export default function App() {
   if (activeModule === "geocost") return conEntrada(<GeoCostModule {...moduleProps} />);
   if (activeModule === "tareas") return conEntrada(<TasksModule {...moduleProps} />);
   if (activeModule === "geosupply") return conEntrada(<GeoSupplyModule {...moduleProps} />);
+  if (activeModule === "oficina") return conEntrada(<OficinaModule {...moduleProps} />);
   if (activeModule === "geoinventory") return conEntrada(<GeoInventoryModule {...moduleProps} />);
   if (activeModule === "geofinance") return conEntrada(<GeoFinanceModule {...moduleProps} />);
   // GeoChat desactivado temporalmente — ver comentario al inicio del archivo.
@@ -843,6 +856,7 @@ function IconoModulo({ id, fallback, size = 26 }) {
     geosafety: <><path d="M2 18a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1z" /><path d="M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5" /><path d="M4 15v-3a6 6 0 0 1 6-6" /><path d="M14 6a6 6 0 0 1 6 6v3" /></>,
     logistica: <><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /><path d="M15 18H9" /><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></>,
     geoclock: <><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>,
+    oficina: <><rect x="4" y="2" width="16" height="20" rx="2" /><path d="M9 22v-4h6v4" /><path d="M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01" /></>,
     "geodrill-vault": <><rect x="2" y="3" width="20" height="5" rx="1" /><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" /><path d="M10 12h4" /></>,
     // Caja abierta con flecha hacia arriba: el material que SALE a obra.
     geoinventory: <><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5v-9Z" /><path d="M3 7.5 12 12l9-4.5" /><path d="M12 12v9" /><path d="M7.5 5.25 16.5 9.75" /></>,
