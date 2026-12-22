@@ -58,15 +58,15 @@ test("oficina: cada agente reporta su estado y uno vacío queda al día", () => 
     jornaleros: [{ id: "j1", fullName: "Sin Identidad", status: "active" }, { id: "j2", fullName: "Con Identidad", status: "active", dniFrente: { fileId: "x" } }],
     solLog: [{ id: "l1", folio: "LOG-2026-0001", tipo: "material", estado: "pendiente", fecha: "2026-12-30" }, { id: "l2", estado: "completada" }],
   }, hoy);
-  const de = (id) => r.find(a => a.id === id);
-  assert.equal(r.length, 17);
+  const de = (tid) => { const hs = r.flatMap(a => a.hallazgos).filter(h => h.tarea === tid); return { hallazgos: hs, estado: estadoAgente(hs) }; };
+  assert.equal(r.length, 8);
   assert.equal(de("contratos").hallazgos.length, 1);          // el de la persona inactiva no cuenta
   assert.equal(de("contratos").estado, "te_necesita");
   assert.equal(de("solrrhh").estado, "atento");               // de hoy: ámbar
   assert.equal(de("jornales").hallazgos.length, 1);
   assert.equal(de("transporte").estado, "atento");
   assert.equal(de("envios").estado, "al_dia");
-  assert.equal(de("asistencia").estado, "proximamente");
+  assert.equal(r.find(a => a.id === "elena").tareas.find(x => x.id === "asistencia").proximamente, true);
   assert.ok(r.every(a => !a.error), r.filter(a => a.error).map(a => a.id + ": " + a.error).join(" | "));
 });
 
@@ -86,7 +86,7 @@ test("oficina: recepción, auditor y pedidos del campo", () => {
     solicitudes: [sol("1", "pendiente_coord", { fueraPresupuesto: true }), sol("2", "revision_almacen"), sol("3", "plantel_pendiente")],
     cotizaciones: [cot("a", "FERRETERIA UNO", 100, "aprobada", "2026-11-20T12:00:00Z"), cot("b", "Ferretería Dos", 130, "enviada", "2026-12-22T12:00:00Z"), cot("c", "Ferretería Tres", 105, "enviada", "2026-12-22T12:00:00Z")],
   }, hoy);
-  const de = (id) => r.find(a => a.id === id);
+  const de = (tid) => ({ hallazgos: r.flatMap(a => a.hallazgos).filter(h => h.tarea === tid) });
   assert.equal(de("recepcion").hallazgos.length, 1);
   assert.match(de("recepcion").hallazgos[0].detalle, /fuera del presupuesto.*sin justificación/);
   assert.equal(de("pedidos").hallazgos.length, 2);
@@ -118,7 +118,7 @@ test("oficina: el chat entiende saludos, urgencias y búsquedas", () => {
 import { responderTodos } from "../src/oficina-calc.js";
 test("oficina: hablarle a todos junta lo de cada agente", () => {
   const ags = [
-    { id: "recepcion", persona: "Lucía", nombre: "Recepción", estado: "te_necesita", hallazgos: [{ nivel: "rojo", titulo: "SUP-0064 · TORRE ADOBE", detalle: "hace 21 días", folio: "" }] },
+    { id: "lucia", persona: "Lucía", nombre: "Recepción", estado: "te_necesita", hallazgos: [{ nivel: "rojo", titulo: "SUP-0064 · TORRE ADOBE", detalle: "hace 21 días", folio: "" }] },
     { id: "flota", persona: "Diego", nombre: "Flota", estado: "atento", hallazgos: [{ nivel: "ambar", titulo: "HAS6969 · Toyota", detalle: "servicio pronto · TORRE ADOBE", folio: "" }] },
     { id: "envios", persona: "Julia", nombre: "Envíos", estado: "al_dia", hallazgos: [] },
     { id: "asistencia", persona: "Elena", nombre: "Asistencia", estado: "proximamente", hallazgos: [] },
