@@ -11,7 +11,7 @@ const DIA = 86400000;
 const nrm = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const VACIAS = new Set(["de", "del", "la", "el", "y", "en", "para", "con", "por", "los", "las", "un", "una", "grado", "lance", "unidad", "bolsa", "rollo", "m3", "m", "9m"]);
 /** Palabras que dicen QUÉ es el material ("cemento", "varilla", "no5"…). */
-export const palabras = (t) => nrm(t).replace(/no\.\s*/g, "no").replace(/(?:#|\bnum(?:ero)?\.?|\bno\s+)\s*(?=\d)/g, "no").replace(/[^a-z0-9/ ]+/g, " ").split(/\s+/).filter(w => w.length > 1 && !VACIAS.has(w));
+export const palabras = (t) => nrm(t).replace(/no\.\s*/g, "no").replace(/\bn\.\s*(?=\d)/g, "no").replace(/(?:#|\bnum(?:ero)?\.?|\bno\s+)\s*(?=\d)/g, "no").replace(/[^a-z0-9/ ]+/g, " ").split(/\s+/).filter(w => w.length > 1 && !VACIAS.has(w));
 
 /** Días enteros entre dos instantes (hora de Honduras no importa: es un conteo grueso). */
 export const diasEntre = (desde, ahora) => {
@@ -316,9 +316,45 @@ const agPedidos = (d, hoy) => {
 };
 
 /** Las TAREAS (reglas) que hacen los agentes. Un agente puede tener varias. */
+// Lo que Ana todavía tiene que cotizar, con lo que haría una compradora: a quién pedírselo y qué pasa si lleva demasiado.
+const agFaltaCotizar = (d, hoy) => {
+  const saber = saberCompras(d), out = [];
+  vivasDe(d).forEach(s => (s.lineas || []).forEach(l => {
+    if (l.estado !== "por_cotizar") return;
+    const dias = diasEntre(desdeEstado(s, l), hoy + "T18:00:00Z");
+    const vencida = s.fechaRequeridaObra && s.fechaRequeridaObra < hoy;
+    // ¿Ya se había cotizado y volvió? (cotización rechazada, Finanzas la devolvió…): eso cambia lo que hay que hacer.
+    const hist = (s.audit || []).filter(x => x.lineaId === l.id);
+    const ultima = hist[hist.length - 1];
+    const volvio = ultima && ["devolver_cot", "devuelta_finanzas"].includes(ultima.action) ? ultima : null;
+    const total = diasEntre(s.fechaEnvio || s.createdAt, hoy + "T18:00:00Z");
+    if (dias < 2 && !vencida && !volvio) return;
+    const lista = dondeCotizar(l.descripcion, saber, d.providers || []), bar = masBarato(lista);
+    const lps = (v) => `L ${Number(v).toLocaleString("es-HN", { maximumFractionDigits: v < 100 ? 2 : 0 })}`;
+    const porqueVolvio = volvio ? (String(volvio.note || "").match(/\(([^)]+)\)\s*$/)?.[1] || "") : "";
+    const sugerencia = volvio && /caja/i.test(porqueVolvio) ? "Finanzas dijo que se compra desde caja: confirmalo con Ana y, si ya se pagó así, que se cierre en GeoSupply."
+      : volvio && volvio.action === "devolver_cot" ? (() => {
+        const folio = (String(volvio.note || "").match(/CTZ-\d{4}-\d+/) || [""])[0];
+        const prov = String((d.cotizaciones || []).find(x => x.folio === folio)?.provider || "").trim();
+        const otros = lista.filter(r => provClave(r.proveedor) !== provClave(prov)).slice(0, 2).map(r => r.proveedor);
+        return `Se rechazó la ${folio}${prov ? ` de ${prov}` : ""}: hay que pedir otra cotización${otros.length ? ` (${otros.join(" o ")})` : prov ? " a otro proveedor" : ""}.`;
+      })()
+      : dias > 30 ? "Lleva más de un mes: o se compró por fuera o ya no se necesita. Preguntale al ingeniero y, si ya no va, que la cancele."
+      : !lista.length ? (/manten|servicio|repar/i.test(l.descripcion) ? "Es un servicio: hay que pedirlo al taller o al proveedor de siempre de ese equipo." : "Nunca lo hemos comprado: hay que buscar proveedor.")
+      : `Pedíselo a ${lista[0].proveedor}${bar && bar.proveedor !== lista[0].proveedor ? ` y a ${bar.proveedor} (el más barato, ${lps(bar.puUltimo)}/${bar.unidad})` : lista[0].puUltimo >= 1 ? ` (último ${lps(lista[0].puUltimo)}/${lista[0].unidad})` : ""}.`;
+    out.push({
+      id: `espera-${l.id}`, tipo: "espera", nivel: vencida || dias >= 7 ? "rojo" : "ambar", folio: s.folio, modulo: "geosupply",
+      titulo: `${l.descripcion}`,
+      detalle: `${s.projectCode} · ${s.folio} · ${Number(l.cantidad).toLocaleString("es-HN")} ${l.unidad || ""} · ${volvio ? `pedido hace ${total} días; volvió a cotizarse ${dias === 0 ? "hoy" : `hace ${dias} ${dias === 1 ? "día" : "días"}`}` : `${dias} ${dias === 1 ? "día" : "días"} sin cotizar`}${vencida ? ` · la obra lo quería el ${s.fechaRequeridaObra.slice(8, 10)}/${s.fechaRequeridaObra.slice(5, 7)}` : ""}`,
+      sugerencia, dias: volvio ? total : dias,
+    });
+  }));
+  return out.sort((a, b) => b.dias - a.dias);
+};
+
 export const TAREAS = {
   recepcion: { nombre: "Recepción", fn: agRecepcion },
-  cotizaciones: { nombre: "Cotizaciones", fn: (d, hoy) => hallazgosCompras({ ...d, ahora: hoy + "T18:00:00Z" }).filter(x => ["espera", "texto"].includes(x.tipo)) },
+  cotizaciones: { nombre: "Falta cotizar", fn: (d, hoy) => [...agFaltaCotizar(d, hoy), ...hallazgosCompras({ ...d, ahora: hoy + "T18:00:00Z" }).filter(x => x.tipo === "texto")] },
   auditor: { nombre: "Auditoría", fn: agAuditor },
   porpagar: { nombre: "Por pagar", fn: agPorPagar },
   cierre: { nombre: "Cierre contable", fn: agCierre },
@@ -517,6 +553,12 @@ export const dondeCotizar = (desc, saber = [], providers = [], consulta = false)
   }).sort((a, b) => b.compras - a.compras || String(b.ultimaAt).localeCompare(String(a.ultimaAt))).slice(0, 5);
 };
 const Lps = (v) => `L ${Number(v).toLocaleString("es-HN", { maximumFractionDigits: v < 100 ? 2 : 0 })}`;
+/** El más barato, comparando SOLO en la unidad del que más se le compra (rollo con rollo, no rollo con libra). */
+export const masBarato = (lista = []) => {
+  const u = String(lista[0]?.unidad || "").toLowerCase().replace(/s$/, "");
+  const misma = lista.filter(r => r.puUltimo > 0 && String(r.unidad || "").toLowerCase().replace(/s$/, "") === u);
+  return misma.length ? misma.reduce((m, r) => r.puUltimo < m.puUltimo ? r : m) : null;
+};
 /** Una línea corta: "Lazarus & Lazarus (3 compras, L 2,244 el 18/12) · también DISMACO". */
 export const dondeTexto = (lista = []) => !lista.length ? "" : `${lista[0].proveedor} (${lista[0].compras ? `${lista[0].compras} ${lista[0].compras === 1 ? "compra" : "compras"}` : "cotizó"}${lista[0].puUltimo ? `, ${Lps(lista[0].puUltimo)}${lista[0].unidad ? `/${lista[0].unidad}` : ""} el ${String(lista[0].ultimaAt).slice(8, 10)}/${String(lista[0].ultimaAt).slice(5, 7)}` : ""})${lista.length > 1 ? ` · también ${lista.slice(1, 3).map(r => r.proveedor).join(", ")}` : ""}`;
 
@@ -524,6 +566,6 @@ export const dondeTexto = (lista = []) => !lista.length ? "" : `${lista[0].prove
 export const guiaCompras = (saber = [], providers = []) => {
   const grupos = [];
   saber.forEach(e => { const g = grupos.find(x => mismoParaComprar(x.material, e.material)); if (g) g.n++; else grupos.push({ material: e.material, n: 1 }); });
-  return grupos.map(g => ({ material: g.material, veces: g.n, proveedores: dondeCotizar(g.material, saber, providers).slice(0, 3) }))
+  return grupos.map(g => { const proveedores = dondeCotizar(g.material, saber, providers).slice(0, 3); return { material: g.material, veces: g.n, proveedores, barato: masBarato(proveedores)?.proveedor || "" }; })
     .filter(g => g.proveedores.length).sort((a, b) => b.veces - a.veces);
 };

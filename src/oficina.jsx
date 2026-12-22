@@ -565,14 +565,14 @@ function GuiaCompras({ guia }) {
   return <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, borderTop: "1px solid rgba(0,0,0,.06)" }}>
     <div style={{ padding: "12px 14px 8px" }}>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscá un material o proveedor…" style={{ width: "100%", boxSizing: "border-box", border: "1px solid rgba(0,0,0,.1)", borderRadius: 999, padding: "9px 14px", font: "500 13.5px/1.2 var(--sans)", fontFamily: "inherit", background: "#fff", outline: "none" }} />
-      <div style={{ font: "500 11.5px/1.3 var(--sans)", color: "#86868B", marginTop: 6, padding: "0 4px" }}>{guia.length} materiales que ya compramos o cotizamos. ★ = a quien más le compramos.</div>
+      <div style={{ font: "500 11.5px/1.3 var(--sans)", color: "#86868B", marginTop: 6, padding: "0 4px" }}>{guia.length} materiales que ya compramos o cotizamos. ★ = a quien más le compramos (el más confiable) · verde = el último precio más bajo en la misma unidad.</div>
     </div>
     <div style={{ overflowY: "auto", flex: 1, padding: "0 14px 14px" }}>
       {lista.map(g => <div key={g.material} style={{ padding: "10px 4px", borderBottom: "1px solid rgba(0,0,0,.05)" }}>
         <div style={{ font: "700 13px/1.3 var(--sans)", color: "#1D1D1F" }}>{g.material}</div>
         {g.proveedores.map((p, i) => <div key={p.proveedor} style={{ display: "flex", gap: 8, alignItems: "baseline", marginTop: 3, font: `${i ? 500 : 600} 12.5px/1.35 var(--sans)`, color: i ? "#6E6E73" : "#1D1D1F" }}>
           <span style={{ width: 12, color: "#E8762D" }}>{i ? "" : "★"}</span>
-          <span style={{ flex: 1, minWidth: 0 }}>{p.proveedor}{p.compras ? <span style={{ color: "#86868B", fontWeight: 500 }}> · {p.compras} {p.compras === 1 ? "compra" : "compras"}</span> : <span style={{ color: "#86868B", fontWeight: 500 }}> · cotizó</span>}{p.telefono ? <a href={`tel:${String(p.telefono).replace(/[^\d+]/g, "")}`} style={{ color: "#5E8FD8", fontWeight: 500, textDecoration: "none" }}> · {p.telefono}</a> : null}</span>
+          <span style={{ flex: 1, minWidth: 0 }}>{p.proveedor}{p.proveedor === g.barato && g.proveedores.length > 1 ? <span style={{ marginLeft: 6, font: "700 10.5px/1 var(--sans)", padding: "3px 7px", borderRadius: 999, background: "rgba(52,199,89,.14)", color: "#248A3D", verticalAlign: 1 }}>Más barato</span> : null}{p.compras ? <span style={{ color: "#86868B", fontWeight: 500 }}> · {p.compras} {p.compras === 1 ? "compra" : "compras"}</span> : <span style={{ color: "#86868B", fontWeight: 500 }}> · cotizó</span>}{p.telefono ? <a href={`tel:${String(p.telefono).replace(/[^\d+]/g, "")}`} style={{ color: "#5E8FD8", fontWeight: 500, textDecoration: "none" }}> · {p.telefono}</a> : null}</span>
           {p.puUltimo > 0 && <span style={{ font: "600 12px/1 var(--mono, ui-monospace, monospace)", color: "#3A3A3C", whiteSpace: "nowrap" }}>{lps(p.puUltimo)}{p.unidad ? <span style={{ color: "#86868B", fontWeight: 500 }}>/{p.unidad}</span> : null}</span>}
         </div>)}
       </div>)}
@@ -608,7 +608,7 @@ function Panel({ sel, agentes, onCerrar, onAbrir, onElegir, chica, chats, setCha
     if (r.abrir) setTimeout(() => onAbrir(r.abrir), 700);
   };
   mandarRef.current = mandar;
-  return <div className="ofv-vidrio ofv-panel" style={{ position: "absolute", zIndex: 5, ...(chica ? { left: 8, right: 8, bottom: 8, maxHeight: "58vh" } : { right: 16, top: 80, bottom: 16, width: 370 }), borderRadius: 26, display: "flex", flexDirection: "column", overflow: "hidden" }} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
+  return <div className="ofv-vidrio ofv-panel" style={{ position: "absolute", zIndex: 5, ...(chica ? { left: 8, right: 8, bottom: 8, maxHeight: vista === "chat" || vista === "guia" ? "82vh" : "58vh" } : { right: 16, top: 80, bottom: 16, width: puedeChat ? 520 : 400 }), borderRadius: 26, display: "flex", flexDirection: "column", overflow: "hidden" }} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
     <div style={{ padding: "18px 18px 12px", display: "flex", gap: 12, alignItems: "flex-start" }}>
       <div style={{ width: 44, height: 44, borderRadius: 999, background: esVos ? "#1D1D1F" : a.color, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", font: "700 15px/1 var(--sans)" }}>{esVos ? "Vos" : (a.persona || a.nombre).slice(0, 2).toUpperCase()}</div>
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -618,7 +618,7 @@ function Panel({ sel, agentes, onCerrar, onAbrir, onElegir, chica, chats, setCha
       </div>
       <button className="ofv-btn" onClick={onCerrar} aria-label="Cerrar" style={{ width: 32, height: 32, padding: 0, fontSize: 16 }}>×</button>
     </div>
-    {!esVos && <div style={{ padding: "0 18px 12px", font: "500 13px/1.45 var(--sans)", color: "#6E6E73" }}>{a.oficio}</div>}
+    {!esVos && !(puedeChat && (vista === "chat" || vista === "guia")) && <div style={{ padding: "0 18px 12px", font: "500 13px/1.45 var(--sans)", color: "#6E6E73" }}>{a.oficio}</div>}
     {puedeChat && <div style={{ display: "flex", gap: 4, margin: "0 18px 12px", padding: 3, borderRadius: 999, background: "rgba(0,0,0,.05)" }}>
       {[...((a.propuestas || []).length ? [["propuestas", `Propuestas · ${a.propuestas.length}`]] : []), ["hallazgos", `Encontró${lista.length ? ` · ${lista.length}` : ""}`], ...((a.guia || []).length ? [["guia", "Guía"]] : []), ["chat", `Hablar con ${a.persona || "el agente"}`]].map(([k, t]) => <button key={k} onClick={() => setVista(k)} style={{ flex: 1, border: "none", cursor: "pointer", padding: "8px 10px", borderRadius: 999, background: vista === k ? "#fff" : "transparent", boxShadow: vista === k ? "0 1px 3px rgba(0,0,0,.12)" : "none", font: "600 12.5px/1 var(--sans)", color: "#1D1D1F", fontFamily: "inherit" }}>{t}</button>)}
     </div>}
@@ -665,6 +665,7 @@ function Panel({ sel, agentes, onCerrar, onAbrir, onElegir, chica, chats, setCha
           {(a?.tareas || []).filter(t => !t.proximamente).length > 1 && h.tareaNombre && <div style={{ font: "700 10.5px/1 var(--sans)", color: "#86868B", letterSpacing: ".04em", textTransform: "uppercase", marginBottom: 4 }}>{h.tareaNombre}</div>}
           <div style={{ font: "600 13.5px/1.35 var(--sans)", color: "#1D1D1F" }}>{h.titulo}</div>
           <div style={{ font: "500 12.5px/1.4 var(--sans)", color: "#6E6E73" }}>{h.detalle}</div>
+          {h.sugerencia && <div style={{ font: "600 12.5px/1.4 var(--sans)", color: "#A94E16", marginTop: 3 }}>{h.sugerencia}</div>}
         </div>
         {h.folio && <span style={{ font: "500 11px/1.5 var(--mono, ui-monospace, monospace)", color: "#86868B", flexShrink: 0 }}>{h.folio}</span>}
       </div>)}
