@@ -43,3 +43,36 @@ test("borradores de GeoShopping: solo los de GeoSupply con 2+ días; resumen", (
   assert.deepEqual(h.map(x => x.folio), ["MAT-1"]);
   assert.equal(resumenCompras({ purchases }).borradores, 2);
 });
+
+import { correrAgentes, estadoAgente, keysOficina } from "../src/oficina-calc.js";
+
+test("oficina: cada agente reporta su estado y uno vacío queda al día", () => {
+  const hoy = "2026-12-22";
+  const r = correrAgentes({
+    emps: [{ id: "e1", status: "active", fullName: "Ana Uno" }, { id: "e2", status: "inactive", fullName: "Se Fue" }],
+    contratos: [
+      { id: "c1", employeeId: "e1", status: "active", endDate: "2026-12-01" },
+      { id: "c2", employeeId: "e2", status: "active", endDate: "2026-12-01" },
+    ],
+    solRRHH: [{ id: "s1", folio: "RH-2026-0001", tipo: "permiso", empNombre: "Ana Uno", estado: "pendiente", createdAt: "2026-12-22T10:00:00Z" }],
+    jornaleros: [{ id: "j1", fullName: "Sin Identidad", status: "active" }, { id: "j2", fullName: "Con Identidad", status: "active", dniFrente: { fileId: "x" } }],
+    solLog: [{ id: "l1", folio: "LOG-2026-0001", tipo: "material", estado: "pendiente", fecha: "2026-12-30" }, { id: "l2", estado: "completada" }],
+  }, hoy);
+  const de = (id) => r.find(a => a.id === id);
+  assert.equal(r.length, 14);
+  assert.equal(de("contratos").hallazgos.length, 1);          // el de la persona inactiva no cuenta
+  assert.equal(de("contratos").estado, "te_necesita");
+  assert.equal(de("solrrhh").estado, "atento");               // de hoy: ámbar
+  assert.equal(de("jornales").hallazgos.length, 1);
+  assert.equal(de("transporte").estado, "atento");
+  assert.equal(de("envios").estado, "al_dia");
+  assert.equal(de("rendimiento").estado, "proximamente");
+  assert.ok(r.every(a => !a.error), r.filter(a => a.error).map(a => a.id + ": " + a.error).join(" | "));
+});
+
+test("oficina: estadoAgente y la key del corte de jornales", () => {
+  assert.equal(estadoAgente([{ nivel: "ambar" }, { nivel: "rojo" }]), "te_necesita");
+  assert.equal(estadoAgente([{ nivel: "info" }]), "atento");
+  assert.equal(estadoAgente([]), "al_dia");
+  assert.match(keysOficina("2026-12-22").corteActual, /^hr-jornal-\d{4}-\d{2}-\d{2}$/);
+});
