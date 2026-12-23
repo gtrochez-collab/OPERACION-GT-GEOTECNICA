@@ -147,6 +147,7 @@ async function host(){
 /* ================= CELULAR (una mesa) ================= */
 async function jugador(){
   document.body.classList.add("cel");
+  const mUrl=+(new URLSearchParams(location.search).get("mesa"))||0; if(mUrl>=1&&mUrl<=NM&&mUrl!==+localStorage.getItem("kh-mesa"))localStorage.setItem("kh-mesa",mUrl);
   let mesa=+localStorage.getItem("kh-mesa")||0, est=null, mio=null, vista="", t0=0;
   const draw=(html)=>{app.innerHTML=`<div class="top" style="padding:16px 18px;font-size:12px"><span><b>Trivia</b> Geotecnica</span><span>${mesa?`Mesa ${mesa}${mio&&mio.nombre?" · "+esc(mio.nombre):""}`:""}</span></div>`+html};
   const elegir=()=>{vista="elegir";draw(`<div class="mid"><h1>¿Cuál es su mesa?</h1><div class="pick">${Array.from({length:NM},(_,i)=>`<button onclick="window._mesa(${i+1})">Mesa ${i+1}</button>`).join("")}</div></div>`)};
