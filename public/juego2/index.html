@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Trivia Geotecnica · Ronda 2</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--o:#E8762D;--bg:#F9F9F8;--tx:#1D1D1F;--mu:#86868B;--c0:#E8762D;--c1:#2F6FD6;--c2:#3A3A3C;--c3:#2E9E6A;--vidrio:rgba(255,255,255,.62);--borde:rgba(255,255,255,.85);--sombra:0 1px 2px rgba(0,0,0,.04),0 12px 40px rgba(29,29,31,.08)}
+html{background:var(--bg)}html,body{height:100%;color:var(--tx);font-family:'Plus Jakarta Sans',system-ui,sans-serif;overflow:hidden}
+body::before,body::after{content:"";position:fixed;border-radius:50%;filter:blur(90px);z-index:-1;pointer-events:none}
+body::before{width:60vw;height:60vw;left:-15vw;top:-20vw;background:rgba(232,118,45,.22);animation:flota 40s ease-in-out infinite alternate}
+body::after{width:55vw;height:55vw;right:-18vw;bottom:-22vw;background:rgba(160,160,170,.25);animation:flota 53s ease-in-out infinite alternate-reverse}
+@keyframes flota{to{transform:translate(8vw,6vh) scale(1.1)}}
+button{font-family:inherit;border:0;cursor:pointer}
+.vidrio{background:var(--vidrio);border:1px solid var(--borde);box-shadow:var(--sombra);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4)}
+.app{height:100%;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;justify-content:space-between;padding:22px 34px;font:700 14px/1 'Plus Jakarta Sans';letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
+.top b{color:var(--tx)}.top i{font-style:normal;color:var(--o)}
+.mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 40px 24px;text-align:center;min-height:0}
+.btn{background:var(--o);color:#fff;font:700 20px/1 'Plus Jakarta Sans';padding:18px 38px;border-radius:999px;box-shadow:0 10px 30px rgba(232,118,45,.3);transition:transform .2s}
+.btn:active{transform:scale(.97)}
+.btn.g{background:var(--vidrio);color:var(--tx);box-shadow:var(--sombra);border:1px solid rgba(0,0,0,.06)}
+.kick{font:700 16px/1 'Plus Jakarta Sans';letter-spacing:.3em;text-transform:uppercase;color:var(--o);margin-bottom:20px}
+h1{font:800 clamp(34px,5.2vw,84px)/1.05 'Plus Jakarta Sans';letter-spacing:-.03em}
+.qtxt{font:800 clamp(28px,3.5vw,56px)/1.15 'Plus Jakarta Sans';letter-spacing:-.02em;max-width:1500px}
+.ops{display:grid;grid-template-columns:1fr 1fr;gap:16px;width:100%;max-width:1500px;margin-top:38px}
+.op{display:flex;align-items:center;gap:20px;padding:24px 28px;border-radius:24px;font:700 clamp(20px,2vw,32px)/1.2 'Plus Jakarta Sans';text-align:left;color:#fff;transition:opacity .4s,transform .4s;box-shadow:0 8px 24px rgba(29,29,31,.12)}
+.op .f{width:46px;height:46px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:30px;opacity:.9}
+.op.c0{background:var(--c0)}.op.c1{background:var(--c1)}.op.c2{background:var(--c2)}.op.c3{background:var(--c3)}
+.op.no{opacity:.16}.op.si{transform:scale(1.03);box-shadow:0 0 0 5px #fff,0 14px 40px rgba(29,29,31,.2)}
+.op .n{margin-left:auto;font:800 30px/1 'Plus Jakarta Sans';opacity:.9}
+.reloj{position:relative;width:116px;height:116px;margin-bottom:22px;border-radius:50%}
+.reloj svg{transform:rotate(-90deg)}.reloj span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 42px/1 'Plus Jakarta Sans'}
+.cuenta{font:600 20px/1.4 'Plus Jakarta Sans';color:var(--mu);margin-top:24px}
+.mesas{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;width:100%;max-width:1300px;margin-top:34px}
+.mesa{padding:18px 20px;border-radius:20px;font:700 20px/1.2 'Plus Jakarta Sans';color:var(--mu);text-align:left}
+.mesa.on{color:var(--tx)}.mesa.on::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#2E9E6A;margin-right:10px}
+.mesa small{display:block;font:600 15px/1.2 'Plus Jakarta Sans';color:var(--mu);margin-top:6px}
+.lobby{display:flex;gap:70px;align-items:center}
+.qr{border-radius:28px;padding:20px;width:min(38vh,380px);background:#fff;box-shadow:var(--sombra)}
+.qr svg{display:block;width:100%;height:auto}
+.rank{width:100%;max-width:1100px;margin-top:28px;display:flex;flex-direction:column;gap:10px}
+.fila{display:flex;align-items:center;gap:22px;padding:16px 28px;border-radius:20px;font:800 28px/1 'Plus Jakarta Sans'}
+.fila .p{width:50px;color:var(--o)}.fila .nm{flex:1;text-align:left}.fila .d{font:700 20px/1 'Plus Jakarta Sans';color:#2E9E6A;min-width:90px;text-align:right}
+.fila:first-child{box-shadow:0 0 0 2px rgba(232,118,45,.45),var(--sombra)}
+.podio{display:flex;align-items:flex-end;gap:24px;margin-top:38px}
+.pod{width:270px;border-radius:26px 26px 0 0;display:flex;flex-direction:column;align-items:center;padding-top:24px;color:#fff;animation:sube 1.4s cubic-bezier(.22,1,.36,1) backwards}
+.pod b{font:800 64px/1 'Plus Jakarta Sans'}.pod .nm{font:800 28px/1.15 'Plus Jakarta Sans';margin-top:12px;padding:0 10px}.pod .pt{font:700 20px/1 'Plus Jakarta Sans';margin-top:10px;opacity:.9}
+@keyframes sube{from{transform:translateY(120%);opacity:0}}
+.pie{display:flex;gap:12px;justify-content:center;padding:0 0 22px}
+.hint{font:600 13px/1 'Plus Jakarta Sans';color:rgba(29,29,31,.3);text-align:center;padding-bottom:14px}
+.ok{color:#2E9E6A}.mal{color:#D9442F}
+/* ---- celular ---- */
+.cel .mid{padding:16px}
+.cel h1{font-size:30px}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;margin-top:22px}
+.pick button{padding:26px 0;border-radius:20px;background:var(--vidrio);border:1px solid var(--borde);box-shadow:var(--sombra);color:var(--tx);font:800 24px/1 'Plus Jakarta Sans'}
+.grande{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:12px;width:100%;flex:1;padding:12px}
+.grande button{border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:72px;color:#fff}
+.grande button:active{transform:scale(.97)}
+input{width:100%;padding:16px 18px;border-radius:16px;border:1px solid rgba(0,0,0,.1);background:#fff;color:var(--tx);font:600 18px/1 'Plus Jakarta Sans';margin-top:16px;outline:none}
+.err{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#C4321F;color:#fff;padding:10px 18px;border-radius:999px;font:600 14px/1 'Plus Jakarta Sans';display:none}
+</style></head>
+<body><div id="app" class="app"></div><div id="err" class="err">Sin conexión… reintentando</div>
+<script>
+const SB="https://bvwqtfhezfgafwjcgrpv.supabase.co", KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ2d3F0ZmhlemZnYWZ3amNncnB2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU4NDc5NjYsImV4cCI6MjA5MTQyMzk2Nn0.EYcJBnYRnQRCzFwidfsCkaEGHGlDEAAvlsX5BrYNPRU", QR=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h33v33H0z"/><path stroke="#000000" d="M0 0.5h7m5 0h1m3 0h1m1 0h4m1 0h1m2 0h7M0 1.5h1m5 0h1m5 0h1m2 0h2m1 0h1m3 0h1m3 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m1 0h1m6 0h4m1 0h1m2 0h2m1 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h1m2 0h2m2 0h1m1 0h1m1 0h1m2 0h1m3 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h1m1 0h1m5 0h1m1 0h1m3 0h1m1 0h1m1 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m1 0h3m1 0h2m2 0h1m1 0h2m1 0h1m1 0h2m1 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h1m2 0h1m3 0h2m2 0h3m2 0h1M0 8.5h1m1 0h5m3 0h2m1 0h1m1 0h3m4 0h1m1 0h1m1 0h5M0 9.5h1m3 0h1m2 0h1m1 0h1m1 0h3m2 0h6m1 0h1m2 0h2m1 0h2m1 0h1M1 10.5h1m1 0h1m2 0h5m1 0h4m5 0h2m2 0h1m2 0h1m1 0h1M1 11.5h1m1 0h2m4 0h5m1 0h1m4 0h2m1 0h1m1 0h1m2 0h5M2 12.5h1m3 0h3m5 0h1m4 0h5m3 0h3m1 0h2M0 13.5h1m12 0h1m1 0h2m1 0h1m1 0h3m2 0h1m1 0h1m2 0h3M0 14.5h2m1 0h2m1 0h2m1 0h2m1 0h1m2 0h1m1 0h2m1 0h3m2 0h2m1 0h1m1 0h2M0 15.5h2m8 0h1m1 0h1m3 0h1m1 0h2m1 0h7m1 0h1M1 16.5h2m1 0h1m1 0h2m3 0h1m3 0h1m1 0h2m3 0h4m1 0h2m1 0h1m1 0h1M0 17.5h1m3 0h2m2 0h2m1 0h1m1 0h2m1 0h8m2 0h2m1 0h2m1 0h1M0 18.5h1m2 0h2m1 0h1m2 0h3m1 0h3m1 0h1m2 0h3m1 0h2m1 0h2m1 0h2M1 19.5h2m1 0h2m3 0h1m1 0h2m2 0h17M3 20.5h1m1 0h2m1 0h2m3 0h3m1 0h6m1 0h2m2 0h2m2 0h1M0 21.5h1m3 0h2m5 0h2m1 0h1m1 0h3m3 0h1m1 0h1m4 0h1m2 0h1M0 22.5h1m1 0h1m1 0h3m2 0h2m3 0h1m1 0h2m2 0h1m2 0h3m1 0h3m1 0h1M0 23.5h1m3 0h1m2 0h1m4 0h5m1 0h1m1 0h2m1 0h1m1 0h2m1 0h1m2 0h1M0 24.5h1m1 0h2m2 0h1m2 0h2m1 0h3m1 0h2m5 0h6M8 25.5h1m1 0h2m1 0h1m2 0h6m1 0h2m3 0h1m1 0h1m1 0h1M0 26.5h7m8 0h2m3 0h2m1 0h2m1 0h1m1 0h1m1 0h2M0 27.5h1m5 0h1m1 0h2m2 0h2m1 0h1m1 0h3m1 0h1m1 0h2m3 0h3m1 0h1M0 28.5h1m1 0h3m1 0h1m1 0h2m1 0h3m3 0h2m1 0h3m1 0h6m1 0h2M0 29.5h1m1 0h3m1 0h1m1 0h2m2 0h2m2 0h1m1 0h3m1 0h1m1 0h2m2 0h3m1 0h1M0 30.5h1m1 0h3m1 0h1m1 0h1m2 0h4m2 0h1m3 0h7m1 0h1M0 31.5h1m5 0h1m3 0h1m4 0h2m4 0h3m1 0h1m2 0h1M0 32.5h7m1 0h3m1 0h3m2 0h1m4 0h2m3 0h1m2 0h2"/></svg>`;
+const NM=10, LIM=25, P="kh-cena2-";
+let NQ=10;
+const COL=["c0","c1","c2","c3"], FIG=["▲","◆","●","■"];
+let Q=[];
+const $=s=>document.querySelector(s), app=$("#app");
+const H={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"};
+let fallos=0;
+const red=ok=>{fallos=ok?0:fallos+1;$("#err").style.display=fallos>2?"block":"none"};
+async function leer(k){try{const r=await fetch(`${SB}/rest/v1/app_data?select=value&key=eq.${encodeURIComponent(k)}`,{headers:H,cache:"no-store"});if(!r.ok)throw 0;const j=await r.json();red(1);return j[0]?j[0].value:null}catch(e){red(0);throw e}}
+async function leerMesas(){try{const r=await fetch(`${SB}/rest/v1/app_data?select=key,value&key=like.${encodeURIComponent(P+"m")}*`,{headers:H,cache:"no-store"});if(!r.ok)throw 0;const j=await r.json();red(1);const o={};j.forEach(x=>{const n=+x.key.slice((P+"m").length);if(n>=1&&n<=NM)o[n]=x.value});return o}catch(e){red(0);throw e}}
+async function guardar(k,v){for(let i=0;i<4;i++){try{const r=await fetch(`${SB}/rest/v1/app_data?on_conflict=key`,{method:"POST",headers:{...H,Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({key:k,value:v,updated_at:new Date().toISOString()})});if(r.ok){red(1);return true}}catch(e){}red(0);await new Promise(r=>setTimeout(r,500*(i+1)))}return false}
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const nombre=(n,m)=>m&&m.nombre?m.nombre:`Mesa ${n}`;
+
+/* ================= PANTALLA (proyector) ================= */
+function puntaje(mesas,est,hasta){const cl=est.claves||[]; // puntos por mesa hasta la pregunta `hasta` inclusive
+  const out={};
+  for(let n=1;n<=NM;n++){const m=mesas[n];if(!m||m.juego!==est.juego)continue;let tot=0,racha=0,ult=0;
+    for(let i=0;i<=hasta;i++){const r=m.resp&&m.resp[i];let p=0;
+      if(r&&cl[i]!==undefined&&r.op===cl[i]){racha++;p=500+Math.round(500*Math.max(0,1-r.ms/1000/LIM))+Math.min(300,100*(racha-1))}else racha=0;
+      tot+=p;if(i===hasta)ult=p}
+    out[n]={n,tot,ult,racha,nombre:nombre(n,m)}}
+  return out}
+const orden=o=>Object.values(o).sort((a,b)=>b.tot-a.tot||a.n-b.n);
+
+async function host(){
+  const pq=await leer(P+"preguntas").catch(()=>null); Q=(pq&&pq.preguntas)||[]; NQ=Q.length;
+  if(!Q.length){app.innerHTML='<div class="mid"><h1>No pude cargar las preguntas</h1><div class="cuenta">Revisá la conexión y recargá.</div></div>';return}
+  let est=(await leer(P+"estado").catch(()=>null))||{fase:"inicio"}, mesas={}, tick=null;
+  const set=async e=>{est=e;draw();await guardar(P+"estado",e)};
+  const nuevo=()=>set({juego:Date.now().toString(36),fase:"lobby",q:-1,n:Q.length,claves:[]});
+  const abrir=i=>set({...est,fase:"pregunta",q:i,abiertaAt:Date.now()});
+  const sig=()=>{if(est.fase==="inicio")return nuevo();if(est.fase==="lobby")return abrir(0);
+    if(est.fase==="pregunta"){const cl=[...(est.claves||[])];cl[est.q]=Q[est.q].c;return set({...est,fase:"revelar",claves:cl,res:{fig:FIG[Q[est.q].c],t:Q[est.q].o[Q[est.q].c]}})}
+    if(est.fase==="revelar")return set({...est,fase:"tabla"});
+    if(est.fase==="tabla")return est.q+1<Q.length?abrir(est.q+1):set({...est,fase:"final"})};
+  document.onkeydown=e=>{if([" ","ArrowRight","Enter","PageDown"].includes(e.key)){e.preventDefault();sig()}};
+  const unidas=()=>Object.entries(mesas).filter(([n,m])=>m&&m.juego===est.juego);
+  const resp=i=>unidas().filter(([n,m])=>m.resp&&m.resp[i]);
+  function draw(){
+    clearInterval(tick);
+    const top=`<div class="top"><span><b>Trivia <i>Geotecnica</i></b> · Ronda 2</span><span>${est.q>=0&&est.fase!=="final"&&est.fase!=="lobby"?`Pregunta ${est.q+1} de ${Q.length}`:""}</span></div>`;
+    let mid="",pie="";
+    if(est.fase==="inicio"){mid=`<img src="../brand/logo-color.png" alt="Geotecnica" style="height:70px;margin-bottom:34px"><div class="kick">Celebración de Navidad 2026</div><h1>Trivia Geotecnica</h1><div class="cuenta">${Q.length} preguntas · ${NM} mesas</div>`;pie=`<button class="btn" onclick="window._sig()">Abrir el juego</button>`}
+    else if(est.fase==="lobby"){const u=unidas();
+      mid=`<div class="lobby"><div class="qr">${QR}</div><div style="text-align:left"><div class="kick">Escaneen con UN celular por mesa</div><h1>Elijan su mesa<br>y pónganse nombre</h1><div class="cuenta">${u.length} de ${NM} mesas listas</div></div></div>
+      <div class="mesas">${Array.from({length:NM},(_,i)=>{const m=mesas[i+1],on=m&&m.juego===est.juego;return `<div class="mesa vidrio ${on?"on":""}">Mesa ${i+1}<small>${on?esc(m.nombre||"lista"):"esperando…"}</small></div>`}).join("")}</div>`;
+      pie=`<button class="btn" onclick="window._sig()">Empezar</button>`}
+    else if(est.fase==="pregunta"){const q=Q[est.q],u=unidas().length,r=resp(est.q).length;
+      const rest=Math.max(0,LIM-Math.floor((Date.now()-est.abiertaAt)/1000));
+      mid=`<div class="reloj"><svg width="120" height="120"><circle cx="60" cy="60" r="52" stroke="rgba(29,29,31,.08)" stroke-width="10" fill="none"/><circle id="arco" cx="60" cy="60" r="52" stroke="#E8762D" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="327" stroke-dashoffset="${327*(1-rest/LIM)}"/></svg><span id="seg">${rest}</span></div>
+      <div class="qtxt">${esc(q.t)}</div><div class="ops">${q.o.map((o,i)=>`<div class="op ${COL[i]}"><span class="f">${FIG[i]}</span>${esc(o)}</div>`).join("")}</div>
+      <div class="cuenta"><span id="cnt">${r}</span> de ${u} mesas contestaron</div>`;
+      pie=`<button class="btn g" onclick="window._sig()">Mostrar respuesta</button>`;
+      tick=setInterval(()=>{const s=Math.max(0,LIM-Math.floor((Date.now()-est.abiertaAt)/1000));const e=$("#seg");if(e)e.textContent=s;const a=$("#arco");if(a)a.setAttribute("stroke-dashoffset",327*(1-s/LIM));
+        if(s===0||(unidas().length&&resp(est.q).length>=unidas().length)){clearInterval(tick);setTimeout(()=>{if(est.fase==="pregunta")sig()},s===0?300:1200)}},250)}
+    else if(est.fase==="revelar"){const q=Q[est.q],cnt=[0,0,0,0];resp(est.q).forEach(([n,m])=>cnt[m.resp[est.q].op]++);
+      const pts=puntaje(mesas,est,est.q),bien=Object.values(pts).filter(p=>p.ult>0);
+      mid=`<div class="qtxt" style="font-size:clamp(24px,2.6vw,42px)">${esc(q.t)}</div><div class="ops">${q.o.map((o,i)=>`<div class="op ${COL[i]} ${i===q.c?"si":"no"}"><span class="f">${i===q.c?"✓":FIG[i]}</span>${esc(o)}<span class="n">${cnt[i]}</span></div>`).join("")}</div>
+      <div class="cuenta" style="max-width:1300px;line-height:1.5">${esc(q.x)}</div>
+      <div class="cuenta"><span class="ok">${bien.length?bien.sort((a,b)=>b.ult-a.ult).map(p=>`${esc(p.nombre)} +${p.ult}`).join(" · "):"¡Nadie acertó!"}</span></div>`;
+      pie=`<button class="btn" onclick="window._sig()">Ver posiciones</button>`}
+    else if(est.fase==="tabla"){const ant=orden(puntaje(mesas,est,est.q-1)).map(p=>p.n),o=orden(puntaje(mesas,est,est.q));
+      mid=`<div class="kick">Posiciones después de la pregunta ${est.q+1}</div><div class="rank">${o.map((p,i)=>{const antes=ant.indexOf(p.n),mov=est.q>0&&antes>=0?antes-i:0;
+        return `<div class="fila vidrio"><span class="p">${i+1}</span><span class="nm">${esc(p.nombre)} ${mov>0?`<span class="ok" style="font-size:20px">▲${mov}</span>`:mov<0?`<span class="mal" style="font-size:20px">▼${-mov}</span>`:""}${p.racha>=2?` <span style="font-size:20px">🔥${p.racha}</span>`:""}</span><span class="d">${p.ult?"+"+p.ult:""}</span><span>${p.tot.toLocaleString("es-HN")}</span></div>`}).join("")}</div>`;
+      pie=`<button class="btn" onclick="window._sig()">${est.q+1<Q.length?"Siguiente pregunta":"¡Ver ganadores!"}</button>`}
+    else if(est.fase==="final"){const o=orden(puntaje(mesas,est,Q.length-1)),cols=["#E8762D","#8E8E93","#C98A55"],alt=[440,340,270],pos=[1,0,2];
+      mid=`<div class="kick">¡Ganadores!</div><h1>Trivia Geotecnica 2026</h1><div class="podio">${pos.filter(i=>o[i]).map(i=>`<div class="pod" style="height:${alt[i]}px;background:linear-gradient(180deg,${cols[i]},${cols[i]}AA);animation-delay:${[1.6,.8,0][i]}s"><b>${i+1}</b><div class="nm">${esc(o[i].nombre)}</div><div class="pt">${o[i].tot.toLocaleString("es-HN")} pts</div></div>`).join("")}</div>`;
+      pie=`<button class="btn g" onclick="if(confirm('¿Empezar un juego nuevo? Se borran los puntos.'))window._nuevo()">Juego nuevo</button>`}
+    app.innerHTML=top+`<div class="mid">${mid}</div><div class="pie">${pie}</div><div class="hint">Barra espaciadora o → para avanzar</div>`;
+  }
+  window._sig=sig;window._nuevo=nuevo;
+  draw();
+  setInterval(async()=>{try{mesas=await leerMesas();
+    if(est.fase==="lobby"||est.fase==="inicio")draw();
+    else if(est.fase==="pregunta"){const c=$("#cnt");if(c)c.textContent=resp(est.q).length}}catch(e){}},900);
+}
+
+/* ================= CELULAR (una mesa) ================= */
+async function jugador(){
+  document.body.classList.add("cel");
+  const mUrl=+(new URLSearchParams(location.search).get("mesa"))||0; if(mUrl>=1&&mUrl<=NM&&mUrl!==+localStorage.getItem("kh2-mesa"))localStorage.setItem("kh2-mesa",mUrl);
+  let mesa=+localStorage.getItem("kh2-mesa")||0, est=null, mio=null, vista="", t0=0;
+  const draw=(html)=>{app.innerHTML=`<div class="top" style="padding:16px 18px;font-size:12px"><span><b>Trivia</b> Geotecnica</span><span>${mesa?`Mesa ${mesa}${mio&&mio.nombre?" · "+esc(mio.nombre):""}`:""}</span></div>`+html};
+  const elegir=()=>{vista="elegir";draw(`<div class="mid"><h1>¿Cuál es su mesa?</h1><div class="pick">${Array.from({length:NM},(_,i)=>`<button onclick="window._mesa(${i+1})">Mesa ${i+1}</button>`).join("")}</div></div>`)};
+  window._mesa=async n=>{mesa=n;localStorage.setItem("kh2-mesa",n);mio=await leer(P+"m"+n).catch(()=>null);
+    if(!mio||mio.juego!==est.juego)mio={juego:est.juego,nombre:"",resp:{}};
+    vista="nombre";draw(`<div class="mid"><h1>Mesa ${n}</h1><div class="cuenta" style="font-size:16px">Pónganle nombre a su equipo</div><input id="nm" maxlength="22" placeholder="Ej.: Los Anclajes" value="${esc(mio.nombre)}"><button class="btn" style="margin-top:18px;width:100%" onclick="window._listo()">¡Listos!</button><button class="btn g" style="margin-top:12px;width:100%" onclick="window._otra()">Cambiar de mesa</button></div>`)};
+  window._otra=()=>{mesa=0;localStorage.removeItem("kh2-mesa");elegir()};
+  window._listo=async()=>{mio.nombre=($("#nm").value||"").trim();mio.juego=est.juego;vista="";await guardar(P+"m"+mesa,mio);pintar()};
+  window._resp=async i=>{if(!est||est.fase!=="pregunta"||mio.resp[est.q])return;const ms=Date.now()-t0;
+    const fresco=await leer(P+"m"+mesa).catch(()=>null);
+    if(fresco&&fresco.juego===est.juego&&fresco.resp&&fresco.resp[est.q]){mio=fresco;return pintar()}
+    mio={...(fresco&&fresco.juego===est.juego?fresco:mio),resp:{...((fresco&&fresco.juego===est.juego&&fresco.resp)||mio.resp),[est.q]:{op:i,ms}}};
+    pintar();await guardar(P+"m"+mesa,mio)};
+  function pintar(){
+    if(!est||est.fase==="inicio")return draw(`<div class="mid"><h1>La trivia todavía no empieza</h1><div class="cuenta">Esperen la señal…</div></div>`);
+    if(!mesa)return elegir();
+    if(vista==="nombre"||vista==="elegir")return;
+    if(!mio||mio.juego!==est.juego)return window._mesa(mesa);
+    const q=est.q,r=mio.resp&&mio.resp[q];
+    if(est.fase==="lobby")return draw(`<div class="mid"><h1>¡Listos, ${esc(mio.nombre||"Mesa "+mesa)}!</h1><div class="cuenta">Miren la pantalla: ya casi empieza.</div><button class="btn g" style="margin-top:28px" onclick="window._mesa(${mesa})">Cambiar nombre</button></div>`);
+    if(est.fase==="pregunta"&&!r){if(vista!=="q"+q){vista="q"+q;t0=Date.now()}
+      return draw(`<div class="cuenta" style="text-align:center;margin:0 0 4px">Pregunta ${q+1} de ${est.n||NQ} · miren la pantalla</div><div class="grande">${[0,1,2,3].map(i=>`<button class="op ${COL[i]}" onclick="window._resp(${i})">${FIG[i]}</button>`).join("")}</div>`)}
+    if(est.fase==="pregunta"&&r)return draw(`<div class="mid"><div class="op ${COL[r.op]}" style="font-size:60px;padding:20px 34px;margin-bottom:26px">${FIG[r.op]}</div><h1>¡Respuesta enviada!</h1><div class="cuenta">${(r.ms/1000).toFixed(1)} s · esperen a las demás mesas</div></div>`);
+    if(est.fase==="revelar"||est.fase==="tabla"){const p=puntaje({[mesa]:mio},est,q)[mesa]||{ult:0,tot:0,racha:0};const bien=r&&est.claves&&r.op===est.claves[q];
+      return draw(`<div class="mid"><div style="font-size:90px">${bien?"✅":r?"❌":"⏱️"}</div><h1 class="${bien?"ok":"mal"}">${bien?"¡Correcto!":r?"Incorrecto":"No contestaron"}</h1><div class="cuenta">${bien?`+${p.ult} puntos${p.racha>=2?` · racha 🔥${p.racha}`:""}`:(est.res?"La respuesta era "+est.res.fig+" "+esc(est.res.t):"")}</div><div class="cuenta">Total: ${p.tot.toLocaleString("es-HN")}</div></div>`)}
+    if(est.fase==="final"){const p=puntaje({[mesa]:mio},est,(est.n||NQ)-1)[mesa]||{tot:0};return draw(`<div class="mid"><div style="font-size:90px">🎄</div><h1>¡Gracias por jugar!</h1><div class="cuenta">${p.tot.toLocaleString("es-HN")} puntos · miren la pantalla</div></div>`)}
+  }
+  est=await leer(P+"estado").catch(()=>null);
+  if(mesa){mio=await leer(P+"m"+mesa).catch(()=>null)}
+  pintar();
+  setInterval(async()=>{try{const e=await leer(P+"estado");const cambio=JSON.stringify(e)!==JSON.stringify(est);est=e;if(cambio){if(mesa&&(!mio||mio.juego!==e?.juego)&&vista!=="nombre"&&vista!=="elegir"&&e?.fase!=="inicio"){mio=await leer(P+"m"+mesa).catch(()=>null)}pintar()}}catch(e){}},800);
+}
+(location.hash.includes("pantalla")?host:jugador)();
+</script></body></html>
